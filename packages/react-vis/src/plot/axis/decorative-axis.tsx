@@ -46,7 +46,22 @@ const animatedProps = [
   'tickSizeOuter'
 ];
 
+export interface DecorativeAxisProps {
+  animation?: any;
+  className?: string;
+  marginLeft?: number;
+  marginTop?: number;
+  axisStart: {x: number; y: number};
+  axisEnd: {x: number; y: number};
+  axisDomain: number[];
+  numberOfTicks?: number;
+  tickValue?: (v: number) => any;
+  tickSize?: number;
+  style?: any;
+}
+
 class DecorativeAxis extends AbstractSeries {
+  props: any;
   render() {
     const {
       animation,
@@ -60,18 +75,18 @@ class DecorativeAxis extends AbstractSeries {
       tickValue,
       tickSize,
       style
-    } = this.props;
+    } = this.props as any;
 
     if (animation) {
       return (
-        <Animation {...this.props} {...{animatedProps}}>
-          <DecorativeAxis {...this.props} animation={null} />
+        <Animation {...(this.props as any)} {...{animatedProps}}>
+          {React.createElement(DecorativeAxis as any, {...(this.props as any), animation: null})}
         </Animation>
       );
     }
 
-    const x = this._getAttributeFunctor('x');
-    const y = this._getAttributeFunctor('y');
+    const x = (this as any)._getAttributeFunctor('x');
+    const y = (this as any)._getAttributeFunctor('y');
 
     return (
       <g
@@ -90,7 +105,7 @@ class DecorativeAxis extends AbstractSeries {
         />
         <g className="rv-xy-manipulable-axis__ticks">
           {DecorativeAxisTicks({
-            axisDomain,
+            axisDomain: axisDomain as [number, number],
             axisEnd: {x: x(axisEnd), y: y(axisEnd)},
             axisStart: {x: x(axisStart), y: y(axisStart)},
             numberOfTicks,
@@ -109,7 +124,7 @@ const DEFAULT_FORMAT = format('.2r');
 DecorativeAxis.defaultProps = {
   className: '',
   numberOfTicks: 10,
-  tickValue: d => DEFAULT_FORMAT(d),
+  tickValue: (d: number) => DEFAULT_FORMAT(d),
   tickSize: 5,
   style: {
     line: {
@@ -143,4 +158,4 @@ DecorativeAxis.propTypes = {
   })
 };
 DecorativeAxis.displayName = 'DecorativeAxis';
-export default DecorativeAxis;
+export default (DecorativeAxis as unknown as React.ComponentType<any>);

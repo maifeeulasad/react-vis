@@ -1,9 +1,16 @@
 /*eslint-env node*/
-const path = require('path');
 
 module.exports = {
+  preset: 'ts-jest',
+  testEnvironment: 'jsdom',
   transform: {
-    '^.+\\.js$': path.resolve(__dirname, './jestBabelTransform.js')
+    '^.+\\.(ts|tsx|js|jsx)$': ['ts-jest', {
+      tsconfig: {
+        jsx: 'react',
+        esModuleInterop: true,
+        allowSyntheticDefaultImports: true
+      }
+    }]
   },
   setupFilesAfterEnv: ['./jest.setup.js'],
   snapshotSerializers: ['enzyme-to-json/serializer'],

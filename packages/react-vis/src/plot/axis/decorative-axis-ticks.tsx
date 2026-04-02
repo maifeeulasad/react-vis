@@ -35,7 +35,17 @@ import {generatePoints, getAxisAngle} from 'utils/axis-utils';
  - props.style {Object} The style object for the axis
  * @return {Component} the plotted axis
  */
-export default function decorativeAxisTick(props) {
+export interface DecorativeAxisTicksProps {
+  axisDomain: [number, number];
+  numberOfTicks: number;
+  axisStart: {x: number; y: number};
+  axisEnd: {x: number; y: number};
+  tickValue: (v: number) => any;
+  tickSize: number;
+  style: any;
+}
+
+export default function decorativeAxisTick(props: DecorativeAxisTicksProps): React.ReactNode[] {
   const {
     axisDomain,
     numberOfTicks,
@@ -81,4 +91,4 @@ export default function decorativeAxisTick(props) {
       </g>
     );
   });
-}
+} 

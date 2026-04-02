@@ -30,6 +30,40 @@ import AxisLine from './axis-line';
 import AxisTicks from './axis-ticks';
 import AxisTitle from './axis-title';
 
+type Orientation = (typeof ORIENTATION)[keyof typeof ORIENTATION];
+
+export interface AxisProps {
+  orientation?: Orientation;
+  attr: string;
+  attrAxis?: string;
+  width?: number;
+  height?: number;
+  top?: number;
+  left?: number;
+  title?: string;
+  style?: any;
+  className?: string;
+  hideTicks?: boolean;
+  hideLine?: boolean;
+  on0?: boolean;
+  tickLabelAngle?: number;
+  tickSize?: number;
+  tickSizeInner?: number;
+  tickSizeOuter?: number;
+  tickPadding?: number;
+  tickValues?: any[];
+  tickFormat?: any;
+  tickTotal?: number;
+  marginTop?: number;
+  marginBottom?: number;
+  marginLeft?: number;
+  marginRight?: number;
+  innerWidth?: number;
+  innerHeight?: number;
+  animation?: any;
+  position?: any;
+}
+
 const defaultAnimatedProps = [
   'xRange',
   'yRange',
@@ -43,7 +77,7 @@ const defaultAnimatedProps = [
   'marginBottom',
   'tickSize',
   'tickTotal',
-  'tickSizeInner',
+'tickSizeInner',
   'tickSizeOuter'
 ];
 
@@ -99,7 +133,7 @@ const predefinedClassName = 'rv-xy-plot__axis';
 const VERTICAL_CLASS_NAME = 'rv-xy-plot__axis--vertical';
 const HORIZONTAL_CLASS_NAME = 'rv-xy-plot__axis--horizontal';
 
-class Axis extends PureComponent {
+class Axis extends PureComponent<AxisProps> {
   /**
    * Define the default values depending on the data passed from the outside.
    * @returns {*} Object of default properties.
@@ -114,38 +148,38 @@ class Axis extends PureComponent {
       marginLeft,
       marginRight,
       orientation
-    } = this.props;
+    } = this.props as AxisProps;
     if (orientation === BOTTOM) {
       return {
-        tickTotal: getTicksTotalFromSize(innerWidth),
-        top: innerHeight + marginTop,
-        left: marginLeft,
-        width: innerWidth,
-        height: marginBottom
+        tickTotal: getTicksTotalFromSize(innerWidth ?? 0),
+        top: (innerHeight ?? 0) + (marginTop ?? 0),
+        left: marginLeft ?? 0,
+        width: innerWidth ?? 0,
+        height: marginBottom ?? 0
       };
     } else if (orientation === TOP) {
       return {
-        tickTotal: getTicksTotalFromSize(innerWidth),
+        tickTotal: getTicksTotalFromSize(innerWidth ?? 0),
         top: 0,
-        left: marginLeft,
-        width: innerWidth,
-        height: marginTop
+        left: marginLeft ?? 0,
+        width: innerWidth ?? 0,
+        height: marginTop ?? 0
       };
     } else if (orientation === LEFT) {
       return {
-        tickTotal: getTicksTotalFromSize(innerHeight),
-        top: marginTop,
+        tickTotal: getTicksTotalFromSize(innerHeight ?? 0),
+        top: marginTop ?? 0,
         left: 0,
-        width: marginLeft,
-        height: innerHeight
+        width: marginLeft ?? 0,
+        height: innerHeight ?? 0
       };
     }
     return {
-      tickTotal: getTicksTotalFromSize(innerHeight),
-      top: marginTop,
-      left: marginLeft + innerWidth,
-      width: marginRight,
-      height: innerHeight
+      tickTotal: getTicksTotalFromSize(innerHeight ?? 0),
+      top: marginTop ?? 0,
+      left: (marginLeft ?? 0) + (innerWidth ?? 0),
+      width: marginRight ?? 0,
+      height: innerHeight ?? 0
     };
   }
 
@@ -187,19 +221,19 @@ class Axis extends PureComponent {
       top,
       width
     } = props;
-    const isVertical = [LEFT, RIGHT].indexOf(orientation) > -1;
-    const axisClassName = isVertical
-      ? VERTICAL_CLASS_NAME
-      : HORIZONTAL_CLASS_NAME;
+    const isVertical = orientation === LEFT || orientation === RIGHT;
+    const axisClassName = isVertical ? VERTICAL_CLASS_NAME : HORIZONTAL_CLASS_NAME;
 
     let leftPos = left;
     let topPos = top;
     if (on0) {
-      const scale = getAttributeScale(props, attrAxis);
-      if (isVertical) {
-        leftPos = scale(0);
-      } else {
-        topPos = marginTop + scale(0);
+      const scale = attrAxis ? getAttributeScale(props as any, attrAxis) : null;
+      if (scale) {
+        if (isVertical) {
+          leftPos = Number(scale(0));
+        } else {
+          topPos = (marginTop ?? 0) + Number(scale(0));
+        }
       }
     }
 
@@ -215,23 +249,23 @@ class Axis extends PureComponent {
       >
         {!hideLine && (
           <AxisLine
-            height={height}
-            width={width}
-            orientation={orientation}
+            height={height ?? 0}
+            width={width ?? 0}
+            orientation={orientation as any}
             style={{...style, ...style.line}}
           />
         )}
         {!hideTicks && (
-          <AxisTicks {...props} style={{...style, ...style.ticks}} />
+          <AxisTicks {...(props as any)} style={{...style, ...style.ticks}} />
         )}
         {title ? (
           <AxisTitle
             position={position}
             title={title}
-            height={height}
-            width={width}
+            height={height ?? 0}
+            width={width ?? 0}
             style={{...style, ...style.title}}
-            orientation={orientation}
+            orientation={orientation as any}
           />
         ) : null}
       </g>
@@ -239,9 +273,9 @@ class Axis extends PureComponent {
   }
 }
 
-Axis.displayName = 'Axis';
-Axis.propTypes = propTypes;
-Axis.defaultProps = defaultProps;
-Axis.requiresSVG = true;
+(Axis as any).displayName = 'Axis';
+(Axis as any).propTypes = propTypes;
+(Axis as any).defaultProps = defaultProps;
+(Axis as any).requiresSVG = true;
 
 export default Axis;

@@ -24,7 +24,7 @@ import AbstractSeries from './abstract-series';
 import BarSeries from './bar-series';
 
 class HorizontalBarSeries extends AbstractSeries {
-  static getParentConfig(attr) {
+  static getParentConfig(attr: string): {isDomainAdjustmentNeeded: boolean; zeroBaseValue: boolean} {
     const isDomainAdjustmentNeeded = attr === 'y';
     const zeroBaseValue = attr === 'x';
     return {

@@ -30,7 +30,7 @@ class HorizontalRectSeriesCanvas extends AbstractSeries {
     return true;
   }
 
-  static getParentConfig(attr) {
+  static getParentConfig(attr: string): {isDomainAdjustmentNeeded: boolean; zeroBaseValue: boolean} {
     const isDomainAdjustmentNeeded = false;
     const zeroBaseValue = attr === 'x';
     return {
@@ -39,7 +39,7 @@ class HorizontalRectSeriesCanvas extends AbstractSeries {
     };
   }
 
-  static renderLayer(props, ctx) {
+  static renderLayer(props: Parameters<typeof RectSeries.renderLayer>[0], ctx: CanvasRenderingContext2D) {
     RectSeries.renderLayer(
       {
         ...props,

@@ -21,6 +21,9 @@
 import AbstractSeries from './abstract-series';
 import BarSeries from './bar-series-canvas';
 
+// Reuse BarSeries.renderLayer param type to keep delegation contract precise
+type BarRenderParams = Parameters<typeof BarSeries.renderLayer>[0];
+
 class HorizontalBarSeriesCanvas extends AbstractSeries {
   static get requiresSVG() {
     return false;
@@ -30,7 +33,7 @@ class HorizontalBarSeriesCanvas extends AbstractSeries {
     return true;
   }
 
-  static getParentConfig(attr) {
+  static getParentConfig(attr: string): {isDomainAdjustmentNeeded: boolean; zeroBaseValue: boolean} {
     const isDomainAdjustmentNeeded = attr === 'x';
     const zeroBaseValue = attr === 'y';
     return {
@@ -39,7 +42,7 @@ class HorizontalBarSeriesCanvas extends AbstractSeries {
     };
   }
 
-  static renderLayer(props, ctx) {
+  static renderLayer(props: BarRenderParams, ctx: CanvasRenderingContext2D) {
     BarSeries.renderLayer(
       {
         ...props,
@@ -57,9 +60,9 @@ class HorizontalBarSeriesCanvas extends AbstractSeries {
   }
 }
 
-HorizontalBarSeriesCanvas.displayName = 'HorizontalBarSeriesCanvas';
-HorizontalBarSeriesCanvas.propTypes = {
-  ...AbstractSeries.propTypes
+(HorizontalBarSeriesCanvas as any).displayName = 'HorizontalBarSeriesCanvas';
+(HorizontalBarSeriesCanvas as any).propTypes = {
+  ...(AbstractSeries as any).propTypes
 };
 
 export default HorizontalBarSeriesCanvas;

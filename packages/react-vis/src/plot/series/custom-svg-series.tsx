@@ -34,7 +34,43 @@ const DEFAULT_STYLE = {
   fill: 'blue'
 };
 
-function predefinedComponents(type, size = 2, style = DEFAULT_STYLE) {
+interface CustomComponentDatum {
+  x: number | string;
+  y: number | string;
+  size?: number;
+  style?: React.CSSProperties;
+  customComponent?: string | CustomComponentRenderer;
+  [key: string]: unknown;
+}
+
+type Position = {x: number; y: number};
+
+type PositionFunctions = {
+  x: (d: CustomComponentDatum) => number;
+  y: (d: CustomComponentDatum) => number;
+};
+
+type CustomComponentRenderer = (
+  customComponent: CustomComponentDatum,
+  positionInPixels: Position,
+  style: React.CSSProperties,
+  positionFunctions: PositionFunctions
+) => React.ReactNode;
+
+interface CustomSVGSeriesProps {
+  animation?: boolean;
+  className?: string;
+  customComponent?: string | CustomComponentRenderer;
+  data?: CustomComponentDatum[];
+  marginLeft?: number;
+  marginTop?: number;
+  style?: React.CSSProperties;
+  size?: number;
+  innerWidth?: number;
+  innerHeight?: number;
+}
+
+function predefinedComponents(type: string, size = 2, style: React.CSSProperties = DEFAULT_STYLE): React.ReactNode {
   switch (type) {
     case 'diamond':
       return (
@@ -46,7 +82,7 @@ function predefinedComponents(type, size = 2, style = DEFAULT_STYLE) {
       );
     case 'star': {
       const starPoints = [...new Array(5)]
-        .map((c, index) => {
+        .map((_, index) => {
           const angle = (index / 5) * Math.PI * 2;
           const innerAngle = angle + Math.PI / 10;
           const outerAngle = angle - Math.PI / 10;
@@ -93,16 +129,24 @@ function getInnerComponent({
   positionFunctions,
   style,
   propsSize
-}) {
+}: {
+  customComponent: CustomComponentDatum;
+  defaultType: string | CustomComponentRenderer;
+  positionInPixels: Position;
+  positionFunctions: PositionFunctions;
+  style: React.CSSProperties;
+  propsSize?: number;
+}): React.ReactNode {
   const {size} = customComponent;
-  const aggStyle = {...style, ...(customComponent.style || {})};
+  const aggStyle: React.CSSProperties = {...style, ...(customComponent.style || {})} as React.CSSProperties;
   const innerComponent = customComponent.customComponent;
   if (!innerComponent && typeof defaultType === 'string') {
-    return predefinedComponents(defaultType, size || propsSize, aggStyle);
+    return predefinedComponents(defaultType, size || propsSize || 2, aggStyle);
   }
   // if default component is a function
   if (!innerComponent) {
-    return defaultType(
+    // defaultType is a renderer
+    return (defaultType as CustomComponentRenderer)(
       customComponent,
       positionInPixels,
       aggStyle,
@@ -110,10 +154,10 @@ function getInnerComponent({
     );
   }
   if (typeof innerComponent === 'string') {
-    return predefinedComponents(innerComponent || defaultType, size, aggStyle);
+    return predefinedComponents(innerComponent || (defaultType as string), size || propsSize || 2, aggStyle);
   }
   // if inner component is a function
-  return innerComponent(
+  return (innerComponent as CustomComponentRenderer)(
     customComponent,
     positionInPixels,
     aggStyle,
@@ -123,18 +167,19 @@ function getInnerComponent({
 
 class CustomSVGSeries extends AbstractSeries {
   render() {
+    const props = this.props as CustomSVGSeriesProps;
     const {
       animation,
       className,
-      customComponent,
-      data,
+      customComponent = 'circle',
+      data = [],
       innerHeight,
       innerWidth,
-      marginLeft,
-      marginTop,
-      style,
-      size
-    } = this.props;
+      marginLeft = 0,
+      marginTop = 0,
+      style = {},
+      size = 2
+    } = props;
 
     if (!data || !innerWidth || !innerHeight) {
       return null;
@@ -142,23 +187,23 @@ class CustomSVGSeries extends AbstractSeries {
 
     if (animation) {
       return (
-        <Animation {...this.props} animatedProps={ANIMATED_SERIES_PROPS}>
-          <CustomSVGSeries {...this.props} animation={false} />
+        <Animation {...(this.props as CustomSVGSeriesProps)} animatedProps={ANIMATED_SERIES_PROPS}>
+          <CustomSVGSeries {...(this.props as CustomSVGSeriesProps)} animation={false} />
         </Animation>
       );
     }
 
-    const x = this._getAttributeFunctor('x');
-    const y = this._getAttributeFunctor('y');
-    const contents = data.map((seriesComponent, index) => {
-      const positionInPixels = {
+    const x = this._getAttributeFunctor('x') as (d: CustomComponentDatum) => number;
+    const y = this._getAttributeFunctor('y') as (d: CustomComponentDatum) => number;
+    const contents = data.map((seriesComponent: CustomComponentDatum, index: number) => {
+      const positionInPixels: Position = {
         x: x(seriesComponent),
         y: y(seriesComponent)
       };
       const innerComponent = getInnerComponent({
         customComponent: seriesComponent,
         positionInPixels,
-        defaultType: customComponent,
+        defaultType: customComponent as string | CustomComponentRenderer,
         positionFunctions: {x, y},
         style,
         propsSize: size
@@ -168,8 +213,8 @@ class CustomSVGSeries extends AbstractSeries {
           className="rv-xy-plot__series--custom-svg"
           key={`rv-xy-plot__series--custom-svg-${index}`}
           transform={`translate(${positionInPixels.x},${positionInPixels.y})`}
-          onMouseEnter={e => this._valueMouseOverHandler(seriesComponent, e)}
-          onMouseLeave={e => this._valueMouseOutHandler(seriesComponent, e)}
+          onMouseEnter={(e: React.SyntheticEvent) => this._valueMouseOverHandler(seriesComponent, e)}
+          onMouseLeave={(e: React.SyntheticEvent) => this._valueMouseOutHandler(seriesComponent, e)}
         >
           {innerComponent}
         </g>

@@ -19,6 +19,7 @@
 // THE SOFTWARE.
 
 import React from 'react';
+import type {AnimationStyle} from 'animation';
 
 import Animation from 'animation';
 import {ANIMATED_SERIES_PROPS} from 'utils/series-utils';
@@ -26,41 +27,57 @@ import {getCombinedClassName} from 'utils/styling-utils';
 
 import AbstractSeries from './abstract-series';
 
+interface HeatmapDatum {
+  x: number;
+  y: number;
+  value?: number;
+  style?: React.CSSProperties;
+  [key: string]: number | string | boolean | React.CSSProperties | undefined | null;
+}
+
+interface HeatmapSeriesProps {
+  animation?: AnimationStyle | null;
+  className?: string;
+  data?: HeatmapDatum[];
+  marginLeft?: number;
+  marginTop?: number;
+  style?: React.CSSProperties & {rectStyle?: React.CSSProperties};
+}
+
 const predefinedClassName = 'rv-xy-plot__series rv-xy-plot__series--heatmap';
 
 class HeatmapSeries extends AbstractSeries {
-  static getParentConfig(attr) {
+  static getParentConfig(attr: string): {isDomainAdjustmentNeeded: boolean} {
     const isDomainAdjustmentNeeded = attr === 'x' || attr === 'y';
     return {isDomainAdjustmentNeeded};
   }
 
   render() {
+    const props = this.props as HeatmapSeriesProps;
     const {
       animation,
       className,
-      data,
-      marginLeft,
-      marginTop,
-      style
-    } = this.props;
-    if (!data) {
+      data = [],
+      marginLeft = 0,
+      marginTop = 0,
+      style = {}
+    } = props;
+    if (!data || data.length === 0) {
       return null;
     }
     if (animation) {
       return (
-        <Animation {...this.props} animatedProps={ANIMATED_SERIES_PROPS}>
-          <HeatmapSeries {...this.props} animation={null} />
+        <Animation {...(this.props as HeatmapSeriesProps)} animatedProps={ANIMATED_SERIES_PROPS}>
+          <HeatmapSeries {...(this.props as HeatmapSeriesProps)} animation={null} />
         </Animation>
       );
     }
-    const {rectStyle} = {rectStyle: {}, ...style};
-    const x = this._getAttributeFunctor('x');
-    const y = this._getAttributeFunctor('y');
-    const opacity = this._getAttributeFunctor('opacity');
-    const fill =
-      this._getAttributeFunctor('fill') || this._getAttributeFunctor('color');
-    const stroke =
-      this._getAttributeFunctor('stroke') || this._getAttributeFunctor('color');
+    const rectStyle = (style as {rectStyle?: React.CSSProperties}).rectStyle || {};
+    const x = this._getAttributeFunctor('x') as (d: HeatmapDatum) => number;
+    const y = this._getAttributeFunctor('y') as (d: HeatmapDatum) => number;
+    const opacity = this._getAttributeFunctor('opacity') as (d: HeatmapDatum) => number | undefined;
+    const fill = (this._getAttributeFunctor('fill') || this._getAttributeFunctor('color')) as (d: HeatmapDatum) => string | undefined;
+    const stroke = (this._getAttributeFunctor('stroke') || this._getAttributeFunctor('color')) as (d: HeatmapDatum) => string | undefined;
     const xDistance = this._getScaleDistance('x');
     const yDistance = this._getScaleDistance('y');
     return (
@@ -68,12 +85,12 @@ class HeatmapSeries extends AbstractSeries {
         className={getCombinedClassName(predefinedClassName, className)}
         transform={`translate(${marginLeft},${marginTop})`}
       >
-        {data.map((d, i) => {
-          const attrs = {
+        {data.map((d: HeatmapDatum, i: number) => {
+          const attrs: Record<string, unknown> = {
             style: {
-              stroke: stroke && stroke(d),
-              fill: fill && fill(d),
-              opacity: opacity && opacity(d),
+              stroke: (stroke && stroke(d)) || undefined,
+              fill: (fill && fill(d)) || undefined,
+              opacity: (opacity && opacity(d)) || undefined,
               ...style
             },
             ...rectStyle,
@@ -81,12 +98,12 @@ class HeatmapSeries extends AbstractSeries {
             y: y(d) - yDistance / 2,
             width: xDistance,
             height: yDistance,
-            onClick: e => this._valueClickHandler(d, e),
-            onContextMenu: e => this._valueRightClickHandler(d, e),
-            onMouseOver: e => this._valueMouseOverHandler(d, e),
-            onMouseOut: e => this._valueMouseOutHandler(d, e)
+            onClick: (e: React.SyntheticEvent) => this._valueClickHandler(d, e),
+            onContextMenu: (e: React.SyntheticEvent) => this._valueRightClickHandler(d, e),
+            onMouseOver: (e: React.SyntheticEvent) => this._valueMouseOverHandler(d, e),
+            onMouseOut: (e: React.SyntheticEvent) => this._valueMouseOutHandler(d, e)
           };
-          return <rect key={i} {...attrs} />;
+          return <rect key={i} {...(attrs as React.SVGProps<SVGRectElement>)} />;
         })}
       </g>
     );

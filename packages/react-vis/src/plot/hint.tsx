@@ -25,6 +25,48 @@ import {transformValueToString} from 'utils/data-utils';
 import {getAttributeFunctor} from 'utils/scales-utils';
 import {getCombinedClassName} from 'utils/styling-utils';
 
+// Types for Hint component
+export type HintValue = Record<string, unknown>;
+
+export type Align = {
+  horizontal?:
+    | typeof ALIGN.AUTO
+    | typeof ALIGN.LEFT
+    | typeof ALIGN.RIGHT
+    | typeof ALIGN.LEFT_EDGE
+    | typeof ALIGN.RIGHT_EDGE;
+  vertical?:
+    | typeof ALIGN.AUTO
+    | typeof ALIGN.TOP
+    | typeof ALIGN.BOTTOM
+    | typeof ALIGN.TOP_EDGE
+    | typeof ALIGN.BOTTOM_EDGE;
+};
+
+interface HintStyle {
+  content?: React.CSSProperties;
+  row?: React.CSSProperties;
+  title?: React.CSSProperties;
+  value?: React.CSSProperties;
+}
+
+interface HintProps {
+  marginTop?: number;
+  marginLeft?: number;
+  marginRight?: number;
+  marginBottom?: number;
+  innerWidth?: number;
+  innerHeight?: number;
+  scales?: Record<string, unknown>;
+  value?: HintValue;
+  format?: (v?: HintValue) => Array<{title?: string; value?: string}>;
+  style?: HintStyle;
+  className?: string;
+  align?: Align;
+  getAlignStyle?: (align: {horizontal: string; vertical: string}, x?: number, y?: number) => Record<string, unknown>;
+  orientation?: string;
+} 
+
 /*
  * Hint provides two options for placement of hint:
  * a) around a data point in one of four quadrants (imagine the point bisected
@@ -69,13 +111,22 @@ const ORIENTATION = {
  * @param {Object} value Value.
  * @returns {Array} title-value pairs.
  */
-function defaultFormat(value) {
+function defaultFormat(value?: HintValue) {
+  if (!value) return [];
   return Object.keys(value).map(function getProp(key) {
-    return {title: key, value: transformValueToString(value[key])};
+    const v = (value as Record<string, unknown>)[key];
+    if (typeof v === 'number' || v instanceof Date) {
+      return {title: key, value: transformValueToString(v as number | Date)};
+    }
+    return {title: key, value: String(v)};
   });
 }
 
-class Hint extends PureComponent {
+class Hint extends PureComponent<HintProps> {
+  static displayName?: string;
+  static ORIENTATION?: typeof ORIENTATION;
+  static ALIGN?: typeof ALIGN;
+
   static get defaultProps() {
     return {
       format: defaultFormat,
@@ -133,23 +184,26 @@ class Hint extends PureComponent {
    * @returns {Object} Align object w/ horizontal, vertical prop strings.
    * @private
    */
-  _getAlign(x, y) {
+  _getAlign(x?: number, y?: number) {
     const {
-      innerWidth,
-      innerHeight,
+      innerWidth = 0,
+      innerHeight = 0,
       orientation,
-      align: {horizontal, vertical}
-    } = this.props;
-    const align = orientation
-      ? this._mapOrientationToAlign(orientation)
-      : {horizontal, vertical};
+      align
+    } = this.props as HintProps;
+    const horizontal = align?.horizontal ?? ALIGN.AUTO;
+    const vertical = align?.vertical ?? ALIGN.AUTO;
+    let result = orientation ? this._mapOrientationToAlign(orientation) : {horizontal, vertical};
+    if (!result) {
+      result = {horizontal, vertical};
+    }
     if (horizontal === ALIGN.AUTO) {
-      align.horizontal = x > innerWidth / 2 ? ALIGN.LEFT : ALIGN.RIGHT;
+      result.horizontal = typeof x === 'number' && x > innerWidth / 2 ? ALIGN.LEFT : ALIGN.RIGHT;
     }
     if (vertical === ALIGN.AUTO) {
-      align.vertical = y > innerHeight / 2 ? ALIGN.TOP : ALIGN.BOTTOM;
+      result.vertical = typeof y === 'number' && y > innerHeight / 2 ? ALIGN.TOP : ALIGN.BOTTOM;
     }
-    return align;
+    return result;
   }
 
   /**
@@ -158,13 +212,10 @@ class Hint extends PureComponent {
    * @returns {string} Class names.
    * @private
    */
-  _getAlignClassNames(align) {
-    const {orientation} = this.props;
-    const orientationClass = orientation
-      ? `rv-hint--orientation-${orientation}`
-      : '';
-    return `${orientationClass} rv-hint--horizontalAlign-${align.horizontal}
-     rv-hint--verticalAlign-${align.vertical}`;
+  _getAlignClassNames(align: {horizontal: string; vertical: string}) {
+    const {orientation} = this.props as HintProps;
+    const orientationClass = orientation ? `rv-hint--orientation-${orientation}` : '';
+    return `${orientationClass} rv-hint--horizontalAlign-${align.horizontal} rv-hint--verticalAlign-${align.vertical}`;
   }
 
   /**
@@ -176,7 +227,7 @@ class Hint extends PureComponent {
    * `bottom` properties.
    * @private
    */
-  _getAlignStyle(align, x, y) {
+  _getAlignStyle(align: {horizontal: string; vertical: string}, x?: number, y?: number): Record<string, unknown> {
     return {
       ...this._getXCSS(align.horizontal, x),
       ...this._getYCSS(align.vertical, y)
@@ -190,17 +241,13 @@ class Hint extends PureComponent {
    * @returns {{bottom: *}} Mixin.
    * @private
    */
-  _getCSSBottom(y) {
+  _getCSSBottom(y?: number): Record<string, number> {
     if (y === undefined || y === null) {
-      return {
-        bottom: 0
-      };
+      return {bottom: 0};
     }
 
-    const {innerHeight, marginBottom} = this.props;
-    return {
-      bottom: marginBottom + innerHeight - y
-    };
+    const {innerHeight = 0, marginBottom = 0} = this.props as HintProps;
+    return {bottom: marginBottom + innerHeight - y};
   }
 
   /**
@@ -210,17 +257,13 @@ class Hint extends PureComponent {
    * @returns {{left: *}} Mixin.
    * @private
    */
-  _getCSSLeft(x) {
+  _getCSSLeft(x?: number): Record<string, number> {
     if (x === undefined || x === null) {
-      return {
-        left: 0
-      };
+      return {left: 0};
     }
 
-    const {marginLeft} = this.props;
-    return {
-      left: marginLeft + x
-    };
+    const {marginLeft = 0} = this.props as HintProps;
+    return {left: marginLeft + x};
   }
 
   /**
@@ -230,17 +273,13 @@ class Hint extends PureComponent {
    * @returns {{right: *}} Mixin.
    * @private
    */
-  _getCSSRight(x) {
+  _getCSSRight(x?: number): Record<string, number> {
     if (x === undefined || x === null) {
-      return {
-        right: 0
-      };
+      return {right: 0};
     }
 
-    const {innerWidth, marginRight} = this.props;
-    return {
-      right: marginRight + innerWidth - x
-    };
+    const {innerWidth = 0, marginRight = 0} = this.props as HintProps;
+    return {right: marginRight + innerWidth - x};
   }
 
   /**
@@ -250,17 +289,13 @@ class Hint extends PureComponent {
    * @returns {{top: *}} Mixin.
    * @private
    */
-  _getCSSTop(y) {
+  _getCSSTop(y?: number): Record<string, number> {
     if (y === undefined || y === null) {
-      return {
-        top: 0
-      };
+      return {top: 0};
     }
 
-    const {marginTop} = this.props;
-    return {
-      top: marginTop + y
-    };
+    const {marginTop = 0} = this.props as HintProps;
+    return {top: marginTop + y};
   }
 
   /**
@@ -270,30 +305,31 @@ class Hint extends PureComponent {
    * @private
    */
   _getPositionInfo() {
-    const {value, getAlignStyle} = this.props;
+    const {value, getAlignStyle} = this.props as HintProps;
 
-    const x = getAttributeFunctor(this.props, 'x')(value);
-    const y = getAttributeFunctor(this.props, 'y')(value);
+    const xFn = getAttributeFunctor(this.props, 'x') as ((d: unknown) => number) | null;
+    const yFn = getAttributeFunctor(this.props, 'y') as ((d: unknown) => number) | null;
+    const x = xFn ? xFn(value as any) : undefined;
+    const y = yFn ? yFn(value as any) : undefined;
 
-    const align = this._getAlign(x, y);
+    let align = this._getAlign(x, y) as {horizontal: string; vertical: string} | undefined;
+    if (!align) align = {horizontal: ALIGN.AUTO, vertical: ALIGN.AUTO};
 
     return {
-      position: getAlignStyle
-        ? getAlignStyle(align, x, y)
-        : this._getAlignStyle(align, x, y),
+      position: getAlignStyle ? getAlignStyle(align, x, y) : this._getAlignStyle(align, x, y),
       positionClassName: this._getAlignClassNames(align)
     };
   }
 
-  _getXCSS(horizontal, x) {
+  _getXCSS(horizontal: string, x?: number): Record<string, number> {
     // obtain xCSS
     switch (horizontal) {
       case ALIGN.LEFT_EDGE:
         // this pins x to left edge
-        return this._getCSSLeft(null);
+        return this._getCSSLeft(undefined);
       case ALIGN.RIGHT_EDGE:
         // this pins x to left edge
-        return this._getCSSRight(null);
+        return this._getCSSRight(undefined);
       case ALIGN.LEFT:
         // this places hint text to the left of center, so set its right edge
         return this._getCSSRight(x);
@@ -305,15 +341,15 @@ class Hint extends PureComponent {
     }
   }
 
-  _getYCSS(verticalAlign, y) {
+  _getYCSS(verticalAlign: string, y?: number): Record<string, number> {
     // obtain yCSS
     switch (verticalAlign) {
       case ALIGN.TOP_EDGE:
         // this pins x to top edge
-        return this._getCSSTop(null);
+        return this._getCSSTop(undefined);
       case ALIGN.BOTTOM_EDGE:
         // this pins x to bottom edge
-        return this._getCSSBottom(null);
+        return this._getCSSBottom(undefined);
       case ALIGN.BOTTOM:
         // this places hint text to the bottom of center, so set its top edge
         return this._getCSSTop(y);
@@ -325,67 +361,45 @@ class Hint extends PureComponent {
     }
   }
 
-  _mapOrientationToAlign(orientation) {
+  _mapOrientationToAlign(orientation: string): {horizontal: string; vertical: string} | undefined {
     // TODO: print warning that this feature is deprecated and support will be
     // removed in next major release.
     switch (orientation) {
       case ORIENTATION.BOTTOM_LEFT:
-        return {
-          horizontal: ALIGN.LEFT,
-          vertical: ALIGN.BOTTOM
-        };
+        return {horizontal: ALIGN.LEFT, vertical: ALIGN.BOTTOM};
       case ORIENTATION.BOTTOM_RIGHT:
-        return {
-          horizontal: ALIGN.RIGHT,
-          vertical: ALIGN.BOTTOM
-        };
+        return {horizontal: ALIGN.RIGHT, vertical: ALIGN.BOTTOM};
       case ORIENTATION.TOP_LEFT:
-        return {
-          horizontal: ALIGN.LEFT,
-          vertical: ALIGN.TOP
-        };
+        return {horizontal: ALIGN.LEFT, vertical: ALIGN.TOP};
       case ORIENTATION.TOP_RIGHT:
-        return {
-          horizontal: ALIGN.RIGHT,
-          vertical: ALIGN.TOP
-        };
+        return {horizontal: ALIGN.RIGHT, vertical: ALIGN.TOP};
       default:
         // fall back to horizontalAlign, verticalAlign that are either
         // provided or defaulted to AUTO.  So, don't change things
-        break;
+        return undefined;
     }
   }
 
   render() {
-    const {value, format, children, style, className} = this.props;
+    const {value, format, children, style = {}, className} = this.props as HintProps & {children?: React.ReactNode};
 
     const {position, positionClassName} = this._getPositionInfo();
+    const formatted = (format ? format(value) : []) || [];
+
     return (
       <div
-        className={getCombinedClassName(
-          'rv-hint',
-          positionClassName,
-          className
-        )}
-        style={{
-          ...style,
-          ...position,
-          position: 'absolute'
-        }}
+        className={getCombinedClassName('rv-hint', positionClassName, className)}
+        style={{...(style as React.CSSProperties), ...(position as React.CSSProperties), position: 'absolute'}}
       >
         {children ? (
           children
         ) : (
           <div className="rv-hint__content" style={style.content}>
-            {format(value).map((formattedProp, i) => (
+            {formatted.map((formattedProp, i) => (
               <div key={`rv-hint${i}`} style={style.row}>
-                <span className="rv-hint__title" style={style.title}>
-                  {formattedProp.title}
-                </span>
+                <span className="rv-hint__title" style={style.title}>{formattedProp.title}</span>
                 {': '}
-                <span className="rv-hint__value" style={style.value}>
-                  {formattedProp.value}
-                </span>
+                <span className="rv-hint__value" style={style.value}>{formattedProp.value}</span>
               </div>
             ))}
           </div>
@@ -395,8 +409,8 @@ class Hint extends PureComponent {
   }
 }
 
-Hint.displayName = 'Hint';
-Hint.ORIENTATION = ORIENTATION;
-Hint.ALIGN = ALIGN;
+(Hint as unknown as {displayName?: string}).displayName = 'Hint';
+(Hint as unknown as {ORIENTATION?: typeof ORIENTATION}).ORIENTATION = ORIENTATION;
+(Hint as unknown as {ALIGN?: typeof ALIGN}).ALIGN = ALIGN;
 
 export default Hint;

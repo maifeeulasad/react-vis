@@ -5,14 +5,58 @@ import AbstractSeries from './series/abstract-series';
 import {getAttributeScale} from 'utils/scales-utils';
 import {getCombinedClassName} from 'utils/styling-utils';
 
-function getLocs(evt) {
-  const xLoc = evt.type === 'touchstart' ? evt.pageX : evt.offsetX;
-  const yLoc = evt.type === 'touchstart' ? evt.pageY : evt.offsetY;
+// Local helper types
+type NativeEventLike = {type: string; pageX?: number; pageY?: number; offsetX?: number; offsetY?: number};
+
+interface DrawArea {
+  top: number;
+  right: number;
+  bottom: number;
+  left: number;
+}
+
+interface HighlightState {
+  dragging: boolean;
+  brushArea: DrawArea;
+  brushing: boolean;
+  startLocX: number;
+  startLocY: number;
+  dragArea: DrawArea | null;
+}
+
+interface HighlightProps {
+  enableX?: boolean;
+  enableY?: boolean;
+  highlightWidth?: number;
+  highlightHeight?: number;
+  innerWidth?: number;
+  innerHeight?: number;
+  marginLeft?: number;
+  marginRight?: number;
+  marginTop?: number;
+  marginBottom?: number;
+  onBrushStart?: (e: React.SyntheticEvent) => void;
+  onDragStart?: (e: React.SyntheticEvent) => void;
+  onBrushEnd?: (area: Record<string, unknown> | null) => void;
+  onDragEnd?: (area: Record<string, unknown> | null) => void;
+  onBrush?: (area: Record<string, unknown> | null) => void;
+  onDrag?: (area: Record<string, unknown> | null) => void;
+  drag?: boolean;
+  color?: string;
+  className?: string;
+  highlightX?: number;
+  highlightY?: number;
+  opacity?: number;
+} 
+
+function getLocs(evt: NativeEventLike) {
+  const xLoc = evt.type === 'touchstart' ? evt.pageX ?? 0 : evt.offsetX ?? 0;
+  const yLoc = evt.type === 'touchstart' ? evt.pageY ?? 0 : evt.offsetY ?? 0;
   return {xLoc, yLoc};
 }
 
 class Highlight extends AbstractSeries {
-  state = {
+  state: HighlightState = {
     dragging: false,
     brushArea: {top: 0, right: 0, bottom: 0, left: 0},
     brushing: false,
@@ -21,24 +65,24 @@ class Highlight extends AbstractSeries {
     dragArea: null
   };
 
-  _getDrawArea(xLoc, yLoc) {
+  _getDrawArea(xLoc: number, yLoc: number): DrawArea {
     const {startLocX, startLocY} = this.state;
     const {
-      enableX,
-      enableY,
+      enableX = true,
+      enableY = true,
       highlightWidth,
       highlightHeight,
-      innerWidth,
-      innerHeight,
-      marginLeft,
-      marginRight,
-      marginBottom,
-      marginTop
-    } = this.props;
+      innerWidth = 0,
+      innerHeight = 0,
+      marginLeft = 0,
+      marginRight = 0,
+      marginBottom = 0,
+      marginTop = 0
+    } = this.props as HighlightProps;
     const plotHeight = innerHeight + marginTop + marginBottom;
     const plotWidth = innerWidth + marginLeft + marginRight;
-    const touchWidth = highlightWidth || plotWidth;
-    const touchHeight = highlightHeight || plotHeight;
+    const touchWidth = highlightWidth ?? plotWidth;
+    const touchHeight = highlightHeight ?? plotHeight;
 
     return {
       bottom: enableY ? Math.max(startLocY, yLoc) : touchHeight,
@@ -48,9 +92,11 @@ class Highlight extends AbstractSeries {
     };
   }
 
-  _getDragArea(xLoc, yLoc) {
-    const {enableX, enableY} = this.props;
+  _getDragArea(xLoc: number, yLoc: number): DrawArea {
+    const {enableX = true, enableY = true} = this.props as HighlightProps;
     const {startLocX, startLocY, dragArea} = this.state;
+
+    if (!dragArea) return {top: 0, right: 0, bottom: 0, left: 0};
 
     return {
       bottom: dragArea.bottom + (enableY ? yLoc - startLocY : 0),
@@ -60,14 +106,14 @@ class Highlight extends AbstractSeries {
     };
   }
 
-  _clickedOutsideDrag(xLoc, yLoc) {
-    const {enableX, enableY} = this.props;
+  _clickedOutsideDrag(xLoc: number, yLoc: number): boolean {
+    const {enableX = true, enableY = true} = this.props as HighlightProps;
     const {
       dragArea,
       brushArea: {left, right, top, bottom}
     } = this.state;
-    const clickedOutsideDragX = dragArea && (xLoc < left || xLoc > right);
-    const clickedOutsideDragY = dragArea && (yLoc < top || yLoc > bottom);
+    const clickedOutsideDragX = !!dragArea && (xLoc < left || xLoc > right);
+    const clickedOutsideDragY = !!dragArea && (yLoc < top || yLoc > bottom);
     if (enableX && enableY) {
       return clickedOutsideDragX || clickedOutsideDragY;
     }
@@ -80,11 +126,11 @@ class Highlight extends AbstractSeries {
     return true;
   }
 
-  _convertAreaToCoordinates(brushArea) {
+  _convertAreaToCoordinates(brushArea: DrawArea): Record<string, unknown> {
     // NOTE only continuous scales are supported for brushing/getting coordinates back
-    const {enableX, enableY, marginLeft, marginTop} = this.props;
-    const xScale = getAttributeScale(this.props, 'x');
-    const yScale = getAttributeScale(this.props, 'y');
+    const {enableX = true, enableY = true, marginLeft = 0, marginTop = 0} = this.props as HighlightProps;
+    const xScale: any = getAttributeScale(this.props, 'x');
+    const yScale: any = getAttributeScale(this.props, 'y');
 
     // Ensure that users wishes are being respected about which scales are evaluated
     // this is specifically enabled to ensure brushing on mixed categorical and linear
@@ -116,13 +162,13 @@ class Highlight extends AbstractSeries {
     return {};
   }
 
-  startBrushing(e) {
-    const {onBrushStart, onDragStart, drag} = this.props;
+  startBrushing(e: React.MouseEvent | React.TouchEvent) {
+    const {onBrushStart, onDragStart, drag} = this.props as HighlightProps;
     const {dragArea} = this.state;
-    const {xLoc, yLoc} = getLocs(e.nativeEvent);
+    const {xLoc, yLoc} = getLocs((e as any).nativeEvent as NativeEventLike);
 
-    const startArea = (dragging, resetDrag) => {
-      const emptyBrush = {
+    const startArea = (dragging: boolean, resetDrag: boolean) => {
+      const emptyBrush: DrawArea = {
         bottom: yLoc,
         left: xLoc,
         right: xLoc,
@@ -142,7 +188,7 @@ class Highlight extends AbstractSeries {
       startArea(false, clickedOutsideDrag);
 
       if (onBrushStart) {
-        onBrushStart(e);
+        onBrushStart(e as React.SyntheticEvent);
       }
       return;
     }
@@ -150,18 +196,18 @@ class Highlight extends AbstractSeries {
     if (drag && dragArea) {
       startArea(true, clickedOutsideDrag);
       if (onDragStart) {
-        onDragStart(e);
+        onDragStart(e as React.SyntheticEvent);
       }
     }
   }
 
-  stopBrushing() {
+  stopBrushing(_event?: React.SyntheticEvent) {
     const {brushing, dragging, brushArea} = this.state;
     // Quickly short-circuit if the user isn't brushing in our component
     if (!brushing && !dragging) {
       return;
     }
-    const {onBrushEnd, onDragEnd, drag} = this.props;
+    const {onBrushEnd, onDragEnd, drag} = this.props as HighlightProps;
     const noHorizontal = Math.abs(brushArea.right - brushArea.left) < 5;
     const noVertical = Math.abs(brushArea.top - brushArea.bottom) < 5;
     // Invoke the callback with null if the selected area was < 5px
@@ -173,7 +219,7 @@ class Highlight extends AbstractSeries {
       brushArea: drag ? brushArea : {top: 0, right: 0, bottom: 0, left: 0},
       startLocX: 0,
       startLocY: 0,
-      dragArea: drag && !isNulled && brushArea
+      dragArea: (drag && !isNulled && brushArea) || null
     });
 
     if (brushing && onBrushEnd) {
@@ -185,10 +231,10 @@ class Highlight extends AbstractSeries {
     }
   }
 
-  onBrush(e) {
-    const {onBrush, onDrag, drag} = this.props;
+  onBrush(e: React.MouseEvent | React.TouchEvent) {
+    const {onBrush, onDrag, drag} = this.props as HighlightProps;
     const {brushing, dragging} = this.state;
-    const {xLoc, yLoc} = getLocs(e.nativeEvent);
+    const {xLoc, yLoc} = getLocs((e as any).nativeEvent as NativeEventLike);
     if (brushing) {
       const brushArea = this._getDrawArea(xLoc, yLoc);
       this.setState({brushArea});
@@ -209,40 +255,40 @@ class Highlight extends AbstractSeries {
 
   render() {
     const {
-      color,
-      className,
+      color = 'rgb(77, 182, 172)',
+      className = '',
       highlightHeight,
       highlightWidth,
       highlightX,
       highlightY,
-      innerWidth,
-      innerHeight,
-      marginLeft,
-      marginRight,
-      marginTop,
-      marginBottom,
-      opacity
-    } = this.props;
+      innerWidth = 0,
+      innerHeight = 0,
+      marginLeft = 0,
+      marginRight = 0,
+      marginTop = 0,
+      marginBottom = 0,
+      opacity = 0.3
+    } = this.props as HighlightProps;
     const {
       brushArea: {left, right, top, bottom}
     } = this.state;
 
     let leftPos = 0;
-    if (highlightX) {
-      const xScale = getAttributeScale(this.props, 'x');
-      leftPos = xScale(highlightX);
+    if (typeof highlightX === 'number') {
+      const xScale: any = getAttributeScale(this.props, 'x');
+      leftPos = xScale ? xScale(highlightX) : 0;
     }
 
     let topPos = 0;
-    if (highlightY) {
-      const yScale = getAttributeScale(this.props, 'y');
-      topPos = yScale(highlightY);
+    if (typeof highlightY === 'number') {
+      const yScale: any = getAttributeScale(this.props, 'y');
+      topPos = yScale ? yScale(highlightY) : 0;
     }
 
     const plotWidth = marginLeft + marginRight + innerWidth;
     const plotHeight = marginTop + marginBottom + innerHeight;
-    const touchWidth = highlightWidth || plotWidth;
-    const touchHeight = highlightHeight || plotHeight;
+    const touchWidth = highlightWidth ?? plotWidth;
+    const touchHeight = highlightHeight ?? plotHeight;
 
     return (
       <g
@@ -257,21 +303,21 @@ class Highlight extends AbstractSeries {
           y="0"
           width={Math.max(touchWidth, 0)}
           height={Math.max(touchHeight, 0)}
-          onMouseDown={e => this.startBrushing(e)}
-          onMouseMove={e => this.onBrush(e)}
-          onMouseUp={e => this.stopBrushing(e)}
-          onMouseLeave={e => this.stopBrushing(e)}
+          onMouseDown={(e) => this.startBrushing(e)}
+          onMouseMove={(e) => this.onBrush(e)}
+          onMouseUp={(e) => this.stopBrushing(e)}
+          onMouseLeave={(e) => this.stopBrushing(e)}
           // preventDefault() so that mouse event emulation does not happen
-          onTouchEnd={e => {
+          onTouchEnd={(e) => {
             e.preventDefault();
-            this.stopBrushing(e);
+            this.stopBrushing(e as unknown as React.SyntheticEvent);
           }}
-          onTouchCancel={e => {
+          onTouchCancel={(e) => {
             e.preventDefault();
-            this.stopBrushing(e);
+            this.stopBrushing(e as unknown as React.SyntheticEvent);
           }}
-          onContextMenu={e => e.preventDefault()}
-          onContextMenuCapture={e => e.preventDefault()}
+          onContextMenu={(e) => e.preventDefault()}
+          onContextMenuCapture={(e) => e.preventDefault()}
         />
         <rect
           className="rv-highlight"
@@ -288,7 +334,7 @@ class Highlight extends AbstractSeries {
   }
 }
 
-Highlight.displayName = 'HighlightOverlay';
+(Highlight as unknown as {displayName?: string}).displayName = 'HighlightOverlay';
 Highlight.defaultProps = {
   color: 'rgb(77, 182, 172)',
   className: '',

@@ -35,34 +35,32 @@ class LineSeriesCanvas extends AbstractSeries {
     return true;
   }
 
-  static renderLayer(props, ctx) {
+  static renderLayer(props: Record<string, any>, ctx: CanvasRenderingContext2D) {
     const {
       curve,
       data,
-      marginLeft,
-      marginTop,
+      marginLeft = 0,
+      marginTop = 0,
       strokeWidth,
       strokeDasharray
-    } = props;
+    } = props as Record<string, any>;
     if (!data || data.length === 0) {
       return;
     }
 
-    const x = getAttributeFunctor(props, 'x');
-    const y = getAttributeFunctor(props, 'y');
+    const x = getAttributeFunctor(props as any, 'x') as (d: any) => number;
+    const y = getAttributeFunctor(props as any, 'y') as (d: any) => number;
     const stroke =
-      getAttributeValue(props, 'stroke') || getAttributeValue(props, 'color');
+      (getAttributeValue(props as any, 'stroke') || getAttributeValue(props as any, 'color')) as string;
     const strokeColor = rgb(stroke);
-    const newOpacity = getAttributeValue(props, 'opacity');
-    const opacity = Number.isFinite(newOpacity) ? newOpacity : DEFAULT_OPACITY;
-    let line = d3Shape
-      .line()
-      .x(row => x(row) + marginLeft)
-      .y(row => y(row) + marginTop);
-    if (typeof curve === 'string' && d3Shape[curve]) {
-      line = line.curve(d3Shape[curve]);
+    const newOpacity = getAttributeValue(props as any, 'opacity');
+    const opacity = Number.isFinite(newOpacity as number) ? (newOpacity as number) : DEFAULT_OPACITY;
+    let line: any = d3Shape.line();
+    line = line.x((row: any) => x(row) + marginLeft).y((row: any) => y(row) + marginTop);
+    if (typeof curve === 'string' && (d3Shape as any)[curve]) {
+      line = line.curve((d3Shape as any)[curve]);
     } else if (typeof curve === 'function') {
-      line = line.curve(curve);
+      line = line.curve(curve as any);
     }
 
     ctx.beginPath();
@@ -70,10 +68,11 @@ class LineSeriesCanvas extends AbstractSeries {
     ctx.lineWidth = strokeWidth;
 
     if (strokeDasharray) {
-      ctx.setLineDash(strokeDasharray);
+      ctx.setLineDash(strokeDasharray as any);
     }
 
-    line.context(ctx)(data);
+    // line.context can be null in typings; assert for runtime
+    (line.context as any)(ctx)(data);
     ctx.stroke();
     ctx.closePath();
     // set back to default

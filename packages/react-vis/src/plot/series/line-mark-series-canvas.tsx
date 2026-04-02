@@ -31,9 +31,9 @@ class LineMarkSeriesCanvas extends AbstractSeries {
     return true;
   }
 
-  static renderLayer(props, ctx) {
-    LineSeriesCanvas.renderLayer(props, ctx);
-    MarkSeriesCanvas.renderLayer(props, ctx);
+  static renderLayer(props: Parameters<typeof LineSeriesCanvas.renderLayer>[0], ctx: CanvasRenderingContext2D) {
+    LineSeriesCanvas.renderLayer(props as any, ctx);
+    MarkSeriesCanvas.renderLayer(props as any, ctx);
   }
 
   render() {

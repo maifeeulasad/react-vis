@@ -1,0 +1,284 @@
+// Copyright (c) 2016 - 2017 Uber Technologies, Inc.
+//
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to deal
+// in the Software without restriction, including without limitation the rights
+// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+// copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+//
+// The above copyright notice and this permission notice shall be included in
+// all copies or substantial portions of the Software.
+//
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+// THE SOFTWARE.
+
+import React, {ReactNode} from 'react';
+import PropTypes from 'prop-types';
+import {hierarchy, partition} from 'd3-hierarchy';
+import {scaleLinear, scaleSqrt} from 'd3-scale';
+
+import {AnimationPropType} from 'animation';
+import LabelSeries from 'plot/series/label-series';
+import ArcSeries from 'plot/series/arc-series';
+import XYPlot from 'plot/xy-plot';
+import {getRadialDomain} from 'utils/series-utils';
+import {getRadialLayoutMargin} from 'utils/chart-utils';
+import {getCombinedClassName} from 'utils/styling-utils';
+
+// Types for nodes produced by d3 partition
+export interface SunburstNode {
+  angle0: number;
+  angle: number;
+  radius0: number;
+  radius: number;
+  depth: number;
+  parent?: any;
+  label?: string;
+  labelStyle?: Record<string, any>;
+  dontRotateLabel?: boolean;
+  [key: string]: any;
+}
+
+interface SunburstProps {
+  getAngle?: (d: SunburstNode) => number;
+  getAngle0?: (d: SunburstNode) => number;
+  animation?: any;
+  className?: string;
+  children?: ReactNode;
+  data: any;
+  height: number;
+  hideRootNode?: boolean;
+  getLabel?: (d: SunburstNode) => string | null | undefined;
+  width: number;
+  getSize?: (d: any) => number;
+  colorType?: string;
+  [key: string]: any;
+}
+
+const predefinedClassName = 'rv-sunburst';
+
+const LISTENERS_TO_OVERWRITE = [
+  'onValueMouseOver',
+  'onValueMouseOut',
+  'onValueClick',
+  'onValueRightClick',
+  'onSeriesMouseOver',
+  'onSeriesMouseOut',
+  'onSeriesClick',
+  'onSeriesRightClick'
+];
+
+/**
+ * Create the list of nodes to render.
+ * @param {Object} props
+   props.data {Object} - tree structured data (each node has a name anc an array of children)
+   props.height {number} - the height of the graphic to be rendered
+   props.hideRootNode {boolean} - whether or not to hide the root node
+   props.width {number} - the width of the graphic to be rendered
+   props.getSize {function} - accessor for the size
+ * @returns {Array} Array of nodes.
+ */
+function getNodesToRender({
+  data,
+  height,
+  hideRootNode,
+  width,
+  getSize
+}: {
+  data: any;
+  height: number;
+  hideRootNode?: boolean;
+  width: number;
+  getSize: (d: any) => number;
+}): SunburstNode[] {
+  const partitionFunction = partition();
+  const structuredInput = hierarchy(data).sum(getSize);
+  const radius = Math.min(width, height) / 2 - 10;
+  const x = scaleLinear().range([0, 2 * Math.PI]);
+  const y = scaleSqrt().range([0, radius]);
+
+  return partitionFunction(structuredInput)
+    .descendants()
+    .reduce((res: SunburstNode[], cell: any, index: number) => {
+      if (hideRootNode && index === 0) {
+        return res;
+      }
+
+      return res.concat([
+        {
+          angle0: Math.max(0, Math.min(2 * Math.PI, x(cell.x0))),
+          angle: Math.max(0, Math.min(2 * Math.PI, x(cell.x1))),
+          radius0: Math.max(0, y(cell.y0)),
+          radius: Math.max(0, y(cell.y1)),
+          depth: cell.depth,
+          parent: cell.parent,
+          ...cell.data
+        }
+      ]);
+    }, []);
+}
+
+/**
+ * Convert arc nodes into label rows.
+ * Important to use mappedData rather than regular data, bc it is already unrolled
+ * @param {Array} mappedData - Array of nodes.
+ * @param {Object} accessors - object of accessors
+ * @returns {Array} array of node for rendering as labels
+ */
+function buildLabels(
+  mappedData: SunburstNode[],
+  accessors: {
+    getAngle: (d: SunburstNode) => number;
+    getAngle0: (d: SunburstNode) => number;
+    getLabel: (d: any) => string | null | undefined;
+    getRadius0: (d: SunburstNode) => number;
+  }
+) {
+  const {getAngle, getAngle0, getLabel, getRadius0} = accessors;
+
+  return mappedData.filter(row => !!getLabel(row)).map(row => {
+    const truedAngle = -1 * getAngle(row) + Math.PI / 2;
+    const truedAngle0 = -1 * getAngle0(row) + Math.PI / 2;
+    const angle = (truedAngle0 + truedAngle) / 2;
+    const rotateLabels = !row.dontRotateLabel;
+    const rotAngle = (-angle / (2 * Math.PI)) * 360;
+
+    return {
+      ...row,
+      children: null,
+      angle: null,
+      radius: null,
+      x: getRadius0(row) * Math.cos(angle),
+      y: getRadius0(row) * Math.sin(angle),
+      style: {
+        textAnchor: rotAngle > 90 ? 'end' : 'start',
+        ...(row.labelStyle || {})
+      },
+      rotation: rotateLabels
+        ? rotAngle > 90
+          ? rotAngle + 180
+          : rotAngle === 90
+          ? 90
+          : rotAngle
+        : null
+    } as any;
+  });
+}
+
+const NOOP = () => {};
+
+function Sunburst(props: SunburstProps) {
+  const {
+    getAngle = d => d.angle,
+    getAngle0 = d => d.angle0,
+    animation,
+    className,
+    children,
+    data,
+    height,
+    hideRootNode,
+    getLabel = d => d.label,
+    width,
+    getSize = d => d.size,
+    colorType = 'literal'
+  } = props;
+
+  const mappedData = getNodesToRender({
+    data,
+    height,
+    hideRootNode,
+    width,
+    getSize
+  });
+  const radialDomain = getRadialDomain(mappedData as any);
+  const margin = getRadialLayoutMargin(width, height, radialDomain as number);
+
+  const labelData = buildLabels(mappedData, {
+    getAngle,
+    getAngle0,
+    getLabel,
+    getRadius0: (d: SunburstNode) => d.radius0
+  });
+
+  const hofBuilder = (f?: (node: SunburstNode, i?: number) => any) => (e: any, i: number) =>
+    f ? f(mappedData[e.index], i) : NOOP;
+
+  const arcData = animation
+    ? (mappedData as any).map((row: any, index: number) => ({
+        ...row,
+        parent: null,
+        children: null,
+        index
+      }))
+    : mappedData;
+
+  const listeners = LISTENERS_TO_OVERWRITE.reduce((acc: Record<string, any>, propName: string) => {
+    const prop = (props as any)[propName];
+    acc[propName] = animation ? hofBuilder(prop) : prop;
+    return acc;
+  }, {});
+
+  return (
+    <XYPlot
+      height={height}
+      hasTreeStructure
+      width={width}
+      className={getCombinedClassName(predefinedClassName, className)}
+      margin={margin}
+      xDomain={[-(radialDomain as number), radialDomain as number]}
+      yDomain={[-(radialDomain as number), radialDomain as number]}
+    >
+      <ArcSeries
+        colorType={colorType}
+        {...props}
+        animation={animation}
+        radiusDomain={[0, radialDomain as number]}
+        data={arcData}
+        _data={animation ? mappedData : null}
+        arcClassName={`${predefinedClassName}__series--radial__arc`}
+        {...listeners}
+      />
+
+      {labelData.length > 0 && <LabelSeries data={labelData as any} getLabel={getLabel as any} />}
+      {children}
+    </XYPlot>
+  );
+}
+
+Sunburst.displayName = 'Sunburst';
+Sunburst.propTypes = {
+  animation: AnimationPropType,
+  getAngle: PropTypes.func,
+  getAngle0: PropTypes.func,
+  className: PropTypes.string,
+  colorType: PropTypes.string,
+  data: PropTypes.object.isRequired,
+  height: PropTypes.number.isRequired,
+  hideRootNode: PropTypes.bool,
+  getLabel: PropTypes.func,
+  onValueClick: PropTypes.func,
+  onValueMouseOver: PropTypes.func,
+  onValueMouseOut: PropTypes.func,
+  getSize: PropTypes.func,
+  width: PropTypes.number.isRequired,
+  padAngle: PropTypes.oneOfType([PropTypes.func, PropTypes.number])
+};
+Sunburst.defaultProps = {
+  getAngle: (d: any) => d.angle,
+  getAngle0: (d: any) => d.angle0,
+  className: '',
+  colorType: 'literal',
+  getColor: (d: any) => d.color,
+  hideRootNode: false,
+  getLabel: (d: any) => d.label,
+  getSize: (d: any) => d.size,
+  padAngle: 0
+};
+
+export default Sunburst;

@@ -33,6 +33,27 @@ import {
 
 const {VERTICAL, HORIZONTAL} = DIRECTION;
 
+interface GridLinesProps {
+  direction?: typeof VERTICAL | typeof HORIZONTAL;
+  attr: string;
+  width?: number;
+  height?: number;
+  top?: number;
+  left?: number;
+  style?: React.CSSProperties;
+  tickValues?: Array<number | string>;
+  tickTotal?: number;
+  animation?: unknown;
+  marginTop?: number;
+  marginBottom?: number;
+  marginLeft?: number;
+  marginRight?: number;
+  innerWidth?: number;
+  innerHeight?: number;
+  className?: string;
+  [key: string]: any;
+}
+
 const propTypes = {
   direction: PropTypes.oneOf([VERTICAL, HORIZONTAL]),
   attr: PropTypes.string.isRequired,
@@ -77,59 +98,57 @@ const animatedProps = [
   'tickTotal'
 ];
 
-class GridLines extends PureComponent {
-  _getDefaultProps() {
+class GridLines extends PureComponent<GridLinesProps> {
+  _getDefaultProps(): Partial<GridLinesProps> {
     const {
-      innerWidth,
-      innerHeight,
-      marginTop,
-      marginLeft,
-      direction
-    } = this.props;
+      innerWidth = 0,
+      innerHeight = 0,
+      marginTop = 0,
+      marginLeft = 0,
+      direction = VERTICAL
+    } = this.props as GridLinesProps;
     return {
       left: marginLeft,
       top: marginTop,
       width: innerWidth,
       height: innerHeight,
-      tickTotal: getTicksTotalFromSize(
-        direction === VERTICAL ? innerWidth : innerHeight
-      )
+      tickTotal: getTicksTotalFromSize(direction === VERTICAL ? innerWidth : innerHeight)
     };
   }
 
   render() {
-    const {animation, className} = this.props;
+    const {animation, className} = this.props as GridLinesProps;
     if (animation) {
       return (
-        <Animation {...this.props} {...{animatedProps}}>
-          <GridLines {...this.props} animation={null} />
+        <Animation {...(this.props as any)} {...{animatedProps}}>
+          <GridLines {...(this.props as any)} animation={null} />
         </Animation>
       );
     }
 
-    const props = {
+    const props: GridLinesProps = {
       ...this._getDefaultProps(),
-      ...this.props
+      ...(this.props as GridLinesProps)
     };
 
     const {
       attr,
-      direction,
-      width,
-      height,
-      style,
-      tickTotal,
+      direction = VERTICAL,
+      width = 0,
+      height = 0,
+      style = {},
+      tickTotal = 0,
       tickValues,
-      top,
-      left
+      top = 0,
+      left = 0
     } = props;
     const isVertical = direction === VERTICAL;
     const tickXAttr = isVertical ? 'y' : 'x';
     const tickYAttr = isVertical ? 'x' : 'y';
     const length = isVertical ? height : width;
 
-    const scale = getAttributeScale(props, attr);
-    const values = getTickValues(scale, tickTotal, tickValues);
+    const scale: ((v: any) => number) | null = getAttributeScale(props as any, attr) as any;
+    const values = getTickValues(scale as any, tickTotal, tickValues);
 
     return (
       <g
@@ -137,8 +156,8 @@ class GridLines extends PureComponent {
         className={getCombinedClassName('rv-xy-plot__grid-lines', className)}
       >
         {values.map((v, i) => {
-          const pos = scale(v);
-          const pathProps = {
+          const pos = scale ? scale(v) : 0;
+          const pathProps: Record<string, number> = {
             [`${tickYAttr}1`]: pos,
             [`${tickYAttr}2`]: pos,
             [`${tickXAttr}1`]: 0,
@@ -158,9 +177,9 @@ class GridLines extends PureComponent {
   }
 }
 
-GridLines.displayName = 'GridLines';
-GridLines.defaultProps = defaultProps;
-GridLines.propTypes = propTypes;
-GridLines.requiresSVG = true;
+(GridLines as any).displayName = 'GridLines';
+(GridLines as any).defaultProps = defaultProps;
+(GridLines as any).propTypes = propTypes;
+(GridLines as any).requiresSVG = true;
 
 export default GridLines;

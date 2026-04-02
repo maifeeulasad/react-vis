@@ -18,6 +18,7 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 // THE SOFTWARE.
 
+
 import React from 'react';
 import PropTypes from 'prop-types';
 
@@ -25,21 +26,26 @@ import {getCombinedClassName} from 'utils/styling-utils';
 
 const predefinedClassName = 'rv-gradient-defs';
 
-function GradientDefs(props) {
-  const {className} = props;
+interface GradientDefsProps {
+  className?: string;
+  children?: React.ReactNode;
+}
+
+function GradientDefs(props: GradientDefsProps) {
+  const {className = '', children = null} = props;
   return (
     <defs className={getCombinedClassName(predefinedClassName, className)}>
-      {props.children}
+      {children}
     </defs>
   );
 }
 
-GradientDefs.displayName = 'GradientDefs';
-GradientDefs.requiresSVG = true;
-GradientDefs.propTypes = {
+(GradientDefs as any).displayName = 'GradientDefs';
+(GradientDefs as any).requiresSVG = true;
+(GradientDefs as any).propTypes = {
   className: PropTypes.string
 };
-GradientDefs.defaultProps = {
+(GradientDefs as any).defaultProps = {
   className: ''
 };
 

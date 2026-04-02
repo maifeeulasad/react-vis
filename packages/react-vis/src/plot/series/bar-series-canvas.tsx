@@ -16,7 +16,6 @@
 // AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 // LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
-// THE SOFTWARE.
 import PropTypes from 'prop-types';
 import {rgb} from 'd3-color';
 
@@ -29,8 +28,27 @@ import {
 import {getStackParams} from 'utils/series-utils';
 import AbstractSeries from './abstract-series';
 
-function getScaleDistance(props, attr) {
-  const scaleObject = getScaleObjectFromProps(props, attr);
+interface SeriesRow {
+  [key: string]: any;
+}
+
+interface BarSeriesCanvasProps {
+  data?: SeriesRow[];
+  linePosAttr: string;
+  lineSizeAttr: string;
+  valuePosAttr: string;
+  valueSizeAttr?: string;
+  marginTop?: number;
+  marginBottom?: number;
+  // other props used by stacked params or scales
+  _stackBy?: string;
+  cluster?: string | null;
+  sameTypeTotal?: number;
+  sameTypeIndex?: number;
+}
+
+function getScaleDistance(props: BarSeriesCanvasProps, attr: string): number {
+  const scaleObject = getScaleObjectFromProps(props as any, attr);
   return scaleObject ? scaleObject.distance : 0;
 }
 
@@ -43,36 +61,36 @@ class BarSeriesCanvas extends AbstractSeries {
     return true;
   }
 
-  static renderLayer(props, ctx) {
+  static renderLayer(props: BarSeriesCanvasProps, ctx: CanvasRenderingContext2D) {
     const {
       data,
       linePosAttr,
       lineSizeAttr,
       valuePosAttr,
-      marginTop,
-      marginBottom
+      marginTop = 0,
+      marginBottom = 0
     } = props;
     if (!data || data.length === 0) {
       return;
     }
 
     const distance = getScaleDistance(props, linePosAttr);
-    const line = getAttributeFunctor(props, linePosAttr);
-    const value = getAttributeFunctor(props, valuePosAttr);
-    const value0 = getAttr0Functor(props, valuePosAttr);
+    const line = getAttributeFunctor(props as any, linePosAttr) as (d: SeriesRow) => number;
+    const value = getAttributeFunctor(props as any, valuePosAttr) as (d: SeriesRow) => number;
+    const value0 = getAttr0Functor(props as any, valuePosAttr) as (d: SeriesRow) => number;
     const fill =
-      getAttributeFunctor(props, 'fill') || getAttributeFunctor(props, 'color');
+      (getAttributeFunctor(props as any, 'fill') || getAttributeFunctor(props as any, 'color')) as (d: SeriesRow) => string;
     const stroke =
-      getAttributeFunctor(props, 'stroke') ||
-      getAttributeFunctor(props, 'color');
-    const opacity = getAttributeFunctor(props, 'opacity');
+      (getAttributeFunctor(props as any, 'stroke') ||
+      getAttributeFunctor(props as any, 'color')) as (d: SeriesRow) => string;
+    const opacity = getAttributeFunctor(props as any, 'opacity') as (d: SeriesRow) => number | undefined;
 
     const halfSpace = (distance / 2) * 0.85;
     // totalSpaceAvailable is the space we have available to draw all the
     // bars of a same 'linePosAttr' value (a.k.a. sameTypeTotal)
     const totalSpaceAvailable = halfSpace * 2;
 
-    const {sameTypeTotal, sameTypeIndex} = getStackParams(props);
+    const {sameTypeTotal, sameTypeIndex} = getStackParams(props as any);
     data.forEach(row => {
       const totalSpaceCenter = line(row);
       // totalSpaceStartingPoint is the first pixel were we can start drawing
@@ -86,7 +104,7 @@ class BarSeriesCanvas extends AbstractSeries {
 
       const fillColor = rgb(fill(row));
       const strokeColor = rgb(stroke(row));
-      const rowOpacity = opacity(row) || DEFAULT_OPACITY;
+      const rowOpacity = (opacity && opacity(row)) || DEFAULT_OPACITY;
 
       // linePos is the first pixel were we can start drawing sameTypeIndex bar
       const linePos =
@@ -114,7 +132,8 @@ class BarSeriesCanvas extends AbstractSeries {
 }
 
 BarSeriesCanvas.displayName = 'BarSeriesCanvas';
-BarSeriesCanvas.defaultProps = {
+// defaultProps use PropTypes declarations for runtime enforcement in JS consumers
+(BarSeriesCanvas as any).defaultProps = {
   ...AbstractSeries.defaultProps,
   linePosAttr: PropTypes.string.isRequired,
   valuePosAttr: PropTypes.string.isRequired,
@@ -122,7 +141,7 @@ BarSeriesCanvas.defaultProps = {
   valueSizeAttr: PropTypes.string.isRequired
 };
 
-BarSeriesCanvas.propTypes = {
+(BarSeriesCanvas as any).propTypes = {
   ...AbstractSeries.propTypes
 };
 

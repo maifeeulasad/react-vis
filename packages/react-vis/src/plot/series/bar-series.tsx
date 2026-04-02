@@ -20,12 +20,35 @@
 
 import React from 'react';
 import PropTypes from 'prop-types';
+import type { AnimationStyle } from 'animation';
 
 import Animation from 'animation';
 import {ANIMATED_SERIES_PROPS, getStackParams} from 'utils/series-utils';
 import {getCombinedClassName} from 'utils/styling-utils';
 
 import AbstractSeries from './abstract-series';
+
+interface SeriesRow {
+  [key: string]: number | string | boolean | object | undefined | null;
+}
+
+interface BarSeriesProps {
+  animation?: AnimationStyle | null;
+  className?: string;
+  data?: SeriesRow[];
+  linePosAttr?: string;
+  lineSizeAttr?: string;
+  valuePosAttr?: string;
+  valueSizeAttr?: string;
+  marginLeft?: number;
+  marginTop?: number;
+  style?: React.CSSProperties;
+  barWidth?: number;
+  cluster?: string | null;
+  _stackBy?: string;
+  sameTypeTotal?: number;
+  sameTypeIndex?: number;
+}
 
 const predefinedClassName = 'rv-xy-plot__series rv-xy-plot__series--bar';
 
@@ -49,43 +72,42 @@ class BarSeries extends AbstractSeries {
   }
 
   render() {
+    const props = this.props as BarSeriesProps;
     const {
       animation,
       className,
-      data,
-      linePosAttr,
-      lineSizeAttr,
-      marginLeft,
-      marginTop,
-      style,
-      valuePosAttr,
-      valueSizeAttr,
-      barWidth
-    } = this.props;
+      data = [],
+      linePosAttr = 'x',
+      lineSizeAttr = 'height',
+      marginLeft = 0,
+      marginTop = 0,
+      style = {},
+      valuePosAttr = 'y',
+      valueSizeAttr = 'width',
+      barWidth = 0.85
+    } = props;
 
-    if (!data) {
+    if (!data || data.length === 0) {
       return null;
     }
 
     if (animation) {
       return (
-        <Animation {...this.props} animatedProps={ANIMATED_SERIES_PROPS}>
-          <BarSeries {...this.props} animation={null} />
+        <Animation {...(this.props as BarSeriesProps)} animatedProps={ANIMATED_SERIES_PROPS}>
+          <BarSeries {...(this.props as BarSeriesProps)} animation={null} />
         </Animation>
       );
     }
 
-    const {sameTypeTotal, sameTypeIndex} = getStackParams(this.props);
+    const {sameTypeTotal = 1, sameTypeIndex = 0} = getStackParams(props as any);
 
-    const distance = this._getScaleDistance(linePosAttr);
-    const lineFunctor = this._getAttributeFunctor(linePosAttr);
-    const valueFunctor = this._getAttributeFunctor(valuePosAttr);
-    const value0Functor = this._getAttr0Functor(valuePosAttr);
-    const fillFunctor =
-      this._getAttributeFunctor('fill') || this._getAttributeFunctor('color');
-    const strokeFunctor =
-      this._getAttributeFunctor('stroke') || this._getAttributeFunctor('color');
-    const opacityFunctor = this._getAttributeFunctor('opacity');
+    const distance = this._getScaleDistance(linePosAttr as string);
+    const lineFunctor = this._getAttributeFunctor(linePosAttr as string) as (d: SeriesRow) => number;
+    const valueFunctor = this._getAttributeFunctor(valuePosAttr as string) as (d: SeriesRow) => number;
+    const value0Functor = this._getAttr0Functor(valuePosAttr as string) as (d: SeriesRow) => number;
+    const fillFunctor = (this._getAttributeFunctor('fill') || this._getAttributeFunctor('color')) as (d: SeriesRow) => string;
+    const strokeFunctor = (this._getAttributeFunctor('stroke') || this._getAttributeFunctor('color')) as (d: SeriesRow) => string;
+    const opacityFunctor = this._getAttributeFunctor('opacity') as (d: SeriesRow) => number | undefined;
 
     const halfSpace = (distance / 2) * barWidth;
 
@@ -94,7 +116,7 @@ class BarSeries extends AbstractSeries {
         className={getCombinedClassName(predefinedClassName, className)}
         transform={`translate(${marginLeft},${marginTop})`}
       >
-        {data.map((d, i) => {
+        {data.map((d: SeriesRow, i: number) => {
           // totalSpaceAvailable is the space we have available to draw all the
           // bars of a same 'linePosAttr' value (a.k.a. sameTypeTotal)
           const totalSpaceAvailable = halfSpace * 2;
@@ -102,32 +124,27 @@ class BarSeries extends AbstractSeries {
           // totalSpaceStartingPoint is the first pixel were we can start drawing
           const totalSpaceStartingPoint = totalSpaceCenter - halfSpace;
           // spaceTakenByInterBarsPixels has the overhead space consumed by each bar of sameTypeTotal
-          const spaceTakenByInterBarsPixels =
-            (sameTypeTotal - 1) / sameTypeTotal;
+          const spaceTakenByInterBarsPixels = (sameTypeTotal - 1) / sameTypeTotal;
           // spacePerBar is the space we have available to draw sameTypeIndex bar
-          const spacePerBar =
-            totalSpaceAvailable / sameTypeTotal - spaceTakenByInterBarsPixels;
+          const spacePerBar = totalSpaceAvailable / sameTypeTotal - spaceTakenByInterBarsPixels;
           // barStartingPoint is the first pixel were we can start drawing sameTypeIndex bar
-          const barStartingPoint =
-            totalSpaceStartingPoint +
-            spacePerBar * sameTypeIndex +
-            sameTypeIndex;
+          const barStartingPoint = totalSpaceStartingPoint + spacePerBar * sameTypeIndex + sameTypeIndex;
 
           const attrs = {
             style: {
-              opacity: opacityFunctor && opacityFunctor(d),
-              stroke: strokeFunctor && strokeFunctor(d),
-              fill: fillFunctor && fillFunctor(d),
+              opacity: (opacityFunctor && opacityFunctor(d)) || undefined,
+              stroke: (strokeFunctor && strokeFunctor(d)) || undefined,
+              fill: (fillFunctor && fillFunctor(d)) || undefined,
               ...style
             },
-            [linePosAttr]: barStartingPoint,
-            [lineSizeAttr]: spacePerBar,
-            [valuePosAttr]: Math.min(value0Functor(d), valueFunctor(d)),
-            [valueSizeAttr]: Math.abs(-value0Functor(d) + valueFunctor(d)),
-            onClick: e => this._valueClickHandler(d, e),
-            onContextMenu: e => this._valueRightClickHandler(d, e),
-            onMouseOver: e => this._valueMouseOverHandler(d, e),
-            onMouseOut: e => this._valueMouseOutHandler(d, e)
+            [linePosAttr as string]: barStartingPoint,
+            [lineSizeAttr as string]: spacePerBar,
+            [valuePosAttr as string]: Math.min(value0Functor(d), valueFunctor(d)),
+            [valueSizeAttr as string]: Math.abs(-value0Functor(d) + valueFunctor(d)),
+            onClick: (e: React.SyntheticEvent) => this._valueClickHandler(d, e),
+            onContextMenu: (e: React.SyntheticEvent) => this._valueRightClickHandler(d, e),
+            onMouseOver: (e: React.SyntheticEvent) => this._valueMouseOverHandler(d, e),
+            onMouseOut: (e: React.SyntheticEvent) => this._valueMouseOutHandler(d, e)
           };
           return <rect key={`${i}`} {...attrs} />;
         })}

@@ -25,19 +25,48 @@ import {transformValueToString} from 'utils/data-utils';
 import {getAttributeFunctor} from 'utils/scales-utils';
 import {getCombinedClassName} from 'utils/styling-utils';
 
+type RawValue = Record<string, unknown> | number | string | boolean | null | undefined;
+
+type CrosshairTitle = {title: string; value: string} | null;
+
+type CrosshairItem = {title?: string | number; value?: unknown} | undefined;
+
+interface CrosshairStyle {
+  line?: React.CSSProperties;
+  title?: React.CSSProperties;
+  box?: React.CSSProperties;
+}
+
+interface CrosshairProps {
+  children?: React.ReactNode;
+  className?: string;
+  values?: Array<RawValue>;
+  series?: Record<string, unknown>;
+  innerWidth?: number;
+  innerHeight?: number;
+  marginLeft?: number;
+  marginTop?: number;
+  orientation?: 'left' | 'right';
+  itemsFormat?: (values?: Array<RawValue>) => Array<CrosshairItem> | null;
+  titleFormat?: (values?: Array<RawValue>) => CrosshairTitle;
+  style?: CrosshairStyle;
+}
+
 /**
  * Format title by detault.
  * @param {Array} values List of values.
  * @returns {*} Formatted value or undefined.
  */
-function defaultTitleFormat(values) {
+function defaultTitleFormat(values?: Array<RawValue>): CrosshairTitle {
   const value = getFirstNonEmptyValue(values);
-  if (value) {
-    return {
-      title: 'x',
-      value: transformValueToString(value.x)
-    };
+  if (value && typeof value === 'object' && value !== null && 'x' in value) {
+    const xVal = (value as Record<string, unknown>).x;
+    if (typeof xVal === 'number' || xVal instanceof Date) {
+      return {title: 'x', value: transformValueToString(xVal as number | Date)};
+    }
+    return {title: 'x', value: String(xVal)};
   }
+  return null;
 }
 
 /**
@@ -45,11 +74,13 @@ function defaultTitleFormat(values) {
  * @param {Array} values Array of values.
  * @returns {*} Formatted list of items.
  */
-function defaultItemsFormat(values) {
+function defaultItemsFormat(values?: Array<RawValue>): Array<CrosshairItem> | null {
+  if (!values) return null;
   return values.map((v, i) => {
-    if (v) {
-      return {value: v.y, title: i};
+    if (v && typeof v === 'object' && v !== null && 'y' in v) {
+      return {value: (v as Record<string, unknown>).y, title: i};
     }
+    return undefined;
   });
 }
 
@@ -58,11 +89,11 @@ function defaultItemsFormat(values) {
  * @param {Array} values Array of values.
  * @returns {*} First non-empty value or undefined.
  */
-function getFirstNonEmptyValue(values) {
-  return (values || []).find(v => Boolean(v));
+function getFirstNonEmptyValue(values?: Array<RawValue>): RawValue | undefined {
+  return (values || []).find((v: RawValue) => Boolean(v));
 }
 
-class Crosshair extends PureComponent {
+class Crosshair extends PureComponent<CrosshairProps> {
   static get defaultProps() {
     return {
       titleFormat: defaultTitleFormat,
@@ -109,21 +140,19 @@ class Crosshair extends PureComponent {
    */
   _renderCrosshairItems() {
     const {values, itemsFormat} = this.props;
-    const items = itemsFormat(values);
+    const items = itemsFormat ? itemsFormat(values) : null;
     if (!items) {
       return null;
     }
     return items
-      .filter(i => i)
-      .map(function renderValue(item, i) {
-        return (
-          <div className="rv-crosshair__item" key={`item${i}`}>
-            <span className="rv-crosshair__item__title">{item.title}</span>
-            {': '}
-            <span className="rv-crosshair__item__value">{item.value}</span>
-          </div>
-        );
-      });
+      .filter((i): i is Exclude<CrosshairItem, undefined> => Boolean(i))
+      .map((item, idx) => (
+        <div className="rv-crosshair__item" key={`item${idx}`}>
+          <span className="rv-crosshair__item__title">{item.title}</span>
+          {': '}
+          <span className="rv-crosshair__item__value">{String(item.value)}</span>
+        </div>
+      ));
   }
 
   /**
@@ -133,15 +162,15 @@ class Crosshair extends PureComponent {
    */
   _renderCrosshairTitle() {
     const {values, titleFormat, style} = this.props;
-    const titleItem = titleFormat(values);
+    const titleItem = titleFormat ? titleFormat(values) : null;
     if (!titleItem) {
       return null;
     }
     return (
-      <div className="rv-crosshair__title" key="title" style={style.title}>
+      <div className="rv-crosshair__title" key="title" style={style?.title}>
         <span className="rv-crosshair__title__title">{titleItem.title}</span>
         {': '}
-        <span className="rv-crosshair__title__value">{titleItem.value}</span>
+        <span className="rv-crosshair__title__value">{String(titleItem.value)}</span>
       </div>
     );
   }
@@ -151,22 +180,25 @@ class Crosshair extends PureComponent {
       children,
       className,
       values,
-      marginTop,
-      marginLeft,
-      innerWidth,
-      innerHeight,
-      style
-    } = this.props;
+      marginTop = 0,
+      marginLeft = 0,
+      innerWidth = 0,
+      innerHeight = 0,
+      style = {}
+    } = this.props as CrosshairProps;
     const value = getFirstNonEmptyValue(values);
     if (!value) {
       return null;
     }
-    const x = getAttributeFunctor(this.props, 'x');
-    const innerLeft = x(value);
+    const x = getAttributeFunctor(this.props as any, 'x') as ((d: unknown) => number) | null;
+    if (!x) {
+      return null;
+    }
+    const innerLeft = x(value as any);
 
     const {
       orientation = innerLeft > innerWidth / 2 ? 'left' : 'right'
-    } = this.props;
+    } = this.props as CrosshairProps;
     const left = marginLeft + innerLeft;
     const top = marginTop;
     const innerClassName = `rv-crosshair__inner rv-crosshair__inner--${orientation}`;
@@ -198,6 +230,6 @@ class Crosshair extends PureComponent {
   }
 }
 
-Crosshair.displayName = 'Crosshair';
+(Crosshair as unknown as {displayName?: string}).displayName = 'Crosshair';
 
 export default Crosshair;

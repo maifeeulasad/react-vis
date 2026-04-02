@@ -22,13 +22,15 @@ import React from 'react';
 
 import PropTypes from 'prop-types';
 
+
+
 import {DIRECTION} from 'utils/axis-utils';
 import GridLines from 'plot/grid-lines';
 
 const {HORIZONTAL} = DIRECTION;
 
 const propTypes = {
-  ...GridLines.propTypes,
+  ...(GridLines as any).propTypes,
   direction: PropTypes.oneOf([HORIZONTAL])
 };
 
@@ -37,13 +39,13 @@ const defaultProps = {
   attr: 'y'
 };
 
-function HorizontalGridLines(props) {
+function HorizontalGridLines(props: React.ComponentProps<typeof GridLines>) {
   return <GridLines {...props} />;
 }
 
-HorizontalGridLines.displayName = 'HorizontalGridLines';
-HorizontalGridLines.propTypes = propTypes;
-HorizontalGridLines.defaultProps = defaultProps;
-HorizontalGridLines.requiresSVG = true;
+(HorizontalGridLines as any).displayName = 'HorizontalGridLines';
+(HorizontalGridLines as any).propTypes = propTypes;
+(HorizontalGridLines as any).defaultProps = defaultProps;
+(HorizontalGridLines as any).requiresSVG = true;
 
 export default HorizontalGridLines;

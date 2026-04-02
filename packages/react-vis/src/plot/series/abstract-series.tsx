@@ -63,12 +63,21 @@ const defaultProps = {
   style: {}
 };
 
-class AbstractSeries extends PureComponent {
+class AbstractSeries extends PureComponent<any, any> {
+  props: any;
+  context: any;
+  setState: any;
+  forceUpdate: any;
+  state: any;
+  refs: any;
+  static propTypes: any;
+  static defaultProps: any;
+  static displayName?: string;
   /**
    * Get a default config for the parent.
    * @returns {Object} Empty config.
    */
-  static getParentConfig() {
+  static getParentConfig(..._args: any[]) {
     return {};
   }
 
@@ -80,7 +89,7 @@ class AbstractSeries extends PureComponent {
     return true;
   }
 
-  onParentMouseMove(event) {
+  onParentMouseMove(event: any) {
     const {onNearestX, onNearestXY, data} = this.props;
     if ((!onNearestX && !onNearestXY) || !data) {
       return;
@@ -92,12 +101,12 @@ class AbstractSeries extends PureComponent {
     }
   }
 
-  onParentTouchMove(e) {
+  onParentTouchMove(e: any) {
     e.preventDefault();
     this.onParentMouseMove(e);
   }
 
-  onParentTouchStart(e) {
+  onParentTouchStart(e: any) {
     // prevent mouse event emulation
     e.preventDefault();
   }
@@ -108,7 +117,7 @@ class AbstractSeries extends PureComponent {
    * @returns {*} Functor.
    * @private
    */
-  _getAttr0Functor(attr) {
+  _getAttr0Functor(attr: string): any {
     return getAttr0Functor(this.props, attr);
   }
 
@@ -118,7 +127,7 @@ class AbstractSeries extends PureComponent {
    * @returns {*} Functor.
    * @protected
    */
-  _getAttributeFunctor(attr) {
+  _getAttributeFunctor(attr: string): any {
     return getAttributeFunctor(this.props, attr);
   }
 
@@ -129,7 +138,7 @@ class AbstractSeries extends PureComponent {
    * otherwise.
    * @protected
    */
-  _getAttributeValue(attr) {
+  _getAttributeValue(attr: string): any {
     return getAttributeValue(this.props, attr);
   }
 
@@ -139,12 +148,12 @@ class AbstractSeries extends PureComponent {
    * @returns {number} Scale distance.
    * @protected
    */
-  _getScaleDistance(attr) {
+  _getScaleDistance(attr: string): number {
     const scaleObject = getScaleObjectFromProps(this.props, attr);
     return scaleObject ? scaleObject.distance : 0;
   }
 
-  _getXYCoordinateInContainer(event) {
+  _getXYCoordinateInContainer(event: any): {x: number; y: number} {
     const {marginTop = 0, marginLeft = 0} = this.props;
     const {nativeEvent: evt, currentTarget} = event;
     const rect = currentTarget.getBoundingClientRect();
@@ -160,16 +169,23 @@ class AbstractSeries extends PureComponent {
     };
   }
 
-  _handleNearestX(event) {
+  _handleNearestX(event: any) {
     const {onNearestX, data} = this.props;
+    if (!onNearestX || !data) {
+      return;
+    }
+
     let minDistance = Number.POSITIVE_INFINITY;
-    let value = null;
-    let valueIndex = null;
+    let value: any = null;
+    let valueIndex: number | null = null;
 
     const coordinate = this._getXYCoordinateInContainer(event);
     const xScaleFn = this._getAttributeFunctor('x');
+    if (!xScaleFn) {
+      return;
+    }
 
-    data.forEach((item, i) => {
+    data.forEach((item: any, i: number) => {
       const currentCoordinate = xScaleFn(item);
       const newDistance = Math.abs(coordinate.x - currentCoordinate);
       if (newDistance < minDistance) {
@@ -188,19 +204,28 @@ class AbstractSeries extends PureComponent {
     });
   }
 
-  _handleNearestXY(event) {
+  _handleNearestXY(event: any) {
     const {onNearestXY, data} = this.props;
+    if (!onNearestXY || !data) {
+      return;
+    }
 
     const coordinate = this._getXYCoordinateInContainer(event);
     const xScaleFn = this._getAttributeFunctor('x');
     const yScaleFn = this._getAttributeFunctor('y');
+    if (!xScaleFn || !yScaleFn) {
+      return;
+    }
 
     // Create a voronoi with each node center points
-    const voronoiInstance = voronoi()
+    const voronoiInstance = (voronoi() as any)
       .x(xScaleFn)
       .y(yScaleFn);
 
-    const foundPoint = voronoiInstance(data).find(coordinate.x, coordinate.y);
+    const foundPoint = (voronoiInstance(data) as any).find(coordinate.x, coordinate.y) as any;
+    if (!foundPoint) {
+      return;
+    }
     const value = foundPoint.data;
 
     if (!value) {
@@ -219,7 +244,7 @@ class AbstractSeries extends PureComponent {
    * @param {Object} event Event.
    * @protected
    */
-  _seriesClickHandler = event => {
+  _seriesClickHandler = (event: any) => {
     const {onSeriesClick} = this.props;
     if (onSeriesClick) {
       onSeriesClick({event});
@@ -231,7 +256,7 @@ class AbstractSeries extends PureComponent {
    * @param {Object} event Event.
    * @protected
    */
-  _seriesMouseOutHandler = event => {
+  _seriesMouseOutHandler = (event: any) => {
     const {onSeriesMouseOut} = this.props;
     if (onSeriesMouseOut) {
       onSeriesMouseOut({event});
@@ -243,7 +268,7 @@ class AbstractSeries extends PureComponent {
    * @param {Object} event Event.
    * @protected
    */
-  _seriesMouseOverHandler = event => {
+  _seriesMouseOverHandler = (event: any) => {
     const {onSeriesMouseOver} = this.props;
     if (onSeriesMouseOver) {
       onSeriesMouseOver({event});
@@ -255,7 +280,7 @@ class AbstractSeries extends PureComponent {
    * @param {Object} event Event.
    * @protected
    */
-  _seriesRightClickHandler = event => {
+  _seriesRightClickHandler = (event: any) => {
     const {onSeriesRightClick} = this.props;
     if (onSeriesRightClick) {
       onSeriesRightClick({event});
@@ -268,7 +293,7 @@ class AbstractSeries extends PureComponent {
    * @param {Object} event Event.
    * @protected
    */
-  _valueClickHandler = (d, event) => {
+  _valueClickHandler = (d: any, event: any) => {
     const {onValueClick, onSeriesClick} = this.props;
     if (onValueClick) {
       onValueClick(d, {event});
@@ -278,13 +303,23 @@ class AbstractSeries extends PureComponent {
     }
   };
 
+  _valueRightClickHandler = (d: any, event: any) => {
+    const {onValueRightClick, onSeriesRightClick} = this.props;
+    if (onValueRightClick) {
+      onValueRightClick(d, {event});
+    }
+    if (onSeriesRightClick) {
+      onSeriesRightClick({event});
+    }
+  };
+
   /**
    * Mouse out handler for the specific series' value.
    * @param {Object} d Value object
    * @param {Object} event Event.
    * @protected
    */
-  _valueMouseOutHandler = (d, event) => {
+  _valueMouseOutHandler = (d: any, event: any) => {
     const {onValueMouseOut, onSeriesMouseOut} = this.props;
     if (onValueMouseOut) {
       onValueMouseOut(d, {event});
@@ -300,7 +335,7 @@ class AbstractSeries extends PureComponent {
    * @param {Object} event Event.
    * @protected
    */
-  _valueMouseOverHandler = (d, event) => {
+  _valueMouseOverHandler = (d: any, event: any) => {
     const {onValueMouseOver, onSeriesMouseOver} = this.props;
     if (onValueMouseOver) {
       onValueMouseOver(d, {event});
@@ -309,23 +344,11 @@ class AbstractSeries extends PureComponent {
       onSeriesMouseOver({event});
     }
   };
-
-  /**
-   * Right Click handler for the specific series' value.
-   * @param {Object} d Value object
-   * @param {Object} event Event.
-   * @protected
-   */
-  _valueRightClickHandler = (d, event) => {
-    const {onValueRightClick, onSeriesRightClick} = this.props;
-    if (onValueRightClick) {
-      onValueRightClick(d, {event});
-    }
-    if (onSeriesRightClick) {
-      onSeriesRightClick({event});
-    }
-  };
 }
+
+// expose runtime propTypes/defaultProps for JS consumers
+(AbstractSeries as any).propTypes = propTypes;
+(AbstractSeries as any).defaultProps = defaultProps;
 
 AbstractSeries.displayName = 'AbstractSeries';
 AbstractSeries.propTypes = propTypes;

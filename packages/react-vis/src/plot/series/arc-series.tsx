@@ -21,7 +21,33 @@
 import React from 'react';
 import PropTypes from 'prop-types';
 import Animation from 'animation';
+import type {AnimationStyle} from 'animation';
 import {arc as arcBuilder} from 'd3-shape';
+
+interface ArcDatum {
+  radius?: number;
+  angle?: number;
+  angle0?: number;
+  style?: React.CSSProperties;
+  className?: string;
+  [key: string]: number | string | boolean | undefined | React.CSSProperties | object | null;
+}
+
+type PadAngle = number | ((d: ArcDatum) => number);
+
+interface ArcSeriesProps {
+  animation?: AnimationStyle | null;
+  arcClassName?: string;
+  className?: string;
+  center?: {x: number; y: number};
+  data?: ArcDatum[];
+  disableSeries?: boolean;
+  hideSeries?: boolean;
+  marginLeft?: number;
+  marginTop?: number;
+  padAngle?: PadAngle;
+  style?: React.CSSProperties;
+}
 
 import {ANIMATED_SERIES_PROPS} from 'utils/series-utils';
 import AbstractSeries from './abstract-series';
@@ -54,28 +80,30 @@ const defaultProps = {
  * @param {Object} row - coordinate object to be modifed
  * @return {Object} angle corrected object
  */
-function modifyRow(row) {
+function modifyRow(row: ArcDatum) {
   const {radius, angle, angle0} = row;
-  const truedAngle = -1 * angle + Math.PI / 2;
-  const truedAngle0 = -1 * angle0 + Math.PI / 2;
+  const truedAngle = -1 * (angle ?? 0) + Math.PI / 2;
+  const truedAngle0 = -1 * (angle0 ?? 0) + Math.PI / 2;
   return {
     ...row,
-    x: radius * Math.cos(truedAngle),
-    y: radius * Math.sin(truedAngle),
+    x: (radius ?? 0) * Math.cos(truedAngle),
+    y: (radius ?? 0) * Math.sin(truedAngle),
     angle: truedAngle,
     angle0: truedAngle0
-  };
+  } as ArcDatum;
 }
 
 class ArcSeries extends AbstractSeries {
-  constructor(props) {
+  state: {scaleProps: Record<string, unknown>} = {scaleProps: {}};
+
+  constructor(props: ArcSeriesProps) {
     super(props);
-    const scaleProps = this._getAllScaleProps(props);
+    const scaleProps = this._getAllScaleProps(props as Record<string, unknown>);
     this.state = {scaleProps};
   }
 
-  UNSAFE_componentWillReceiveProps(nextProps) {
-    this.setState({scaleProps: this._getAllScaleProps(nextProps)});
+  UNSAFE_componentWillReceiveProps(nextProps: ArcSeriesProps) {
+    this.setState({scaleProps: this._getAllScaleProps(nextProps as Record<string, unknown>)});
   }
 
   /**
@@ -85,7 +113,7 @@ class ArcSeries extends AbstractSeries {
    * @returns {Object} Map of scales.
    * @private
    */
-  _getAllScaleProps(props) {
+  _getAllScaleProps(props: Record<string, unknown>): Record<string, unknown> {
     const defaultScaleProps = this._getDefaultScaleProps(props);
     const userScaleProps = extractScalePropsFromProps(props, ATTRIBUTES);
     const missingScaleProps = getMissingScaleProps(
@@ -93,7 +121,8 @@ class ArcSeries extends AbstractSeries {
         ...defaultScaleProps,
         ...userScaleProps
       },
-      props.data,
+      // props.data is expected to be ArcDatum[] when present
+      (props as {data?: ArcDatum[]}).data || [],
       ATTRIBUTES
     );
 
@@ -110,8 +139,8 @@ class ArcSeries extends AbstractSeries {
    * @returns {Object} Defaults.
    * @private
    */
-  _getDefaultScaleProps(props) {
-    const {innerWidth, innerHeight} = props;
+  _getDefaultScaleProps(props: Record<string, unknown>): Record<string, unknown> {
+    const {innerWidth = 0, innerHeight = 0} = props as {innerWidth?: number; innerHeight?: number};
     const radius = Math.min(innerWidth / 2, innerHeight / 2);
     return {
       radiusRange: [0, radius],
@@ -125,17 +154,17 @@ class ArcSeries extends AbstractSeries {
       arcClassName,
       animation,
       className,
-      center,
+      center = {x: 0, y: 0},
       data,
-      disableSeries,
-      hideSeries,
-      marginLeft,
-      marginTop,
-      padAngle,
-      style
-    } = this.props;
+      disableSeries = false,
+      hideSeries = false,
+      marginLeft = 0,
+      marginTop = 0,
+      padAngle = 0,
+      style = {}
+    } = this.props as ArcSeriesProps;
 
-    if (!data) {
+    if (!data || data.length === 0) {
       return null;
     }
 
@@ -144,19 +173,19 @@ class ArcSeries extends AbstractSeries {
       return (
         <g className="rv-xy-plot__series--arc__animation-wrapper">
           <Animation
-            {...this.props}
+            {...(this.props as ArcSeriesProps)}
             animatedProps={ANIMATED_SERIES_PROPS}
             data={cloneData}
           >
             <ArcSeries
-              {...this.props}
+              {...(this.props as ArcSeriesProps)}
               animation={null}
               disableSeries={true}
               data={cloneData}
             />
           </Animation>
           <ArcSeries
-            {...this.props}
+            {...(this.props as ArcSeriesProps)}
             animation={null}
             hideSeries
             style={{stroke: 'red'}}
@@ -166,20 +195,18 @@ class ArcSeries extends AbstractSeries {
     }
 
     const {scaleProps} = this.state;
-    const {radiusDomain} = scaleProps;
-    // need to generate our own functors as abstract series doesnt have anythign for us
-    const radius = getAttributeFunctor(scaleProps, 'radius');
-    const radius0 = getAttr0Functor(scaleProps, 'radius');
-    const angle = getAttributeFunctor(scaleProps, 'angle');
-    const angle0 = getAttr0Functor(scaleProps, 'angle');
+    const {radiusDomain} = scaleProps as {radiusDomain?: number[]};
+    // need to generate our own functors as abstract series doesnt have anything for us
+    const radius = getAttributeFunctor(scaleProps, 'radius') as (d: ArcDatum) => number;
+    const radius0 = getAttr0Functor(scaleProps, 'radius') as (d: ArcDatum) => number;
+    const angle = getAttributeFunctor(scaleProps, 'angle') as (d: ArcDatum) => number;
+    const angle0 = getAttr0Functor(scaleProps, 'angle') as (d: ArcDatum) => number;
     // but it does have good color support!
-    const fill =
-      this._getAttributeFunctor('fill') || this._getAttributeFunctor('color');
-    const stroke =
-      this._getAttributeFunctor('stroke') || this._getAttributeFunctor('color');
-    const opacity = this._getAttributeFunctor('opacity');
-    const x = this._getAttributeFunctor('x');
-    const y = this._getAttributeFunctor('y');
+    const fill = (this._getAttributeFunctor('fill') || this._getAttributeFunctor('color')) as ((d: ArcDatum) => string) | undefined;
+    const stroke = (this._getAttributeFunctor('stroke') || this._getAttributeFunctor('color')) as ((d: ArcDatum) => string) | undefined;
+    const opacity = this._getAttributeFunctor('opacity') as ((d: ArcDatum) => number) | undefined;
+    const x = this._getAttributeFunctor('x') as (d: {x: number;y: number}) => number;
+    const y = this._getAttributeFunctor('y') as (d: {x: number;y: number}) => number;
 
     return (
       <g
@@ -190,18 +217,18 @@ class ArcSeries extends AbstractSeries {
         onContextMenu={this._seriesRightClickHandler}
         opacity={hideSeries ? 0 : 1}
         pointerEvents={disableSeries ? 'none' : 'all'}
-        transform={`translate(${marginLeft + x(center)},${marginTop +
-          y(center)})`}
+        transform={`translate(${marginLeft + x(center)},${marginTop + y(center)})`}
       >
-        {data.map((row, i) => {
-          const noRadius = radiusDomain[1] === radiusDomain[0];
+        {data.map((row: ArcDatum, i: number) => {
+          const noRadius = (radiusDomain && radiusDomain[1] === radiusDomain[0]) || false;
           const arcArg = {
             innerRadius: noRadius ? 0 : radius0(row),
             outerRadius: radius(row),
-            startAngle: angle0(row) || 0,
+            startAngle: (angle0(row) || 0),
             endAngle: angle(row)
           };
-          const arcedData = arcBuilder().padAngle(padAngle);
+          // arcBuilder typing is a bit dynamic; localize any where needed
+          const arcedData = (arcBuilder as any)().padAngle(padAngle as any);
           const rowStyle = row.style || {};
           const rowClassName = row.className || '';
           return (
@@ -215,9 +242,7 @@ class ArcSeries extends AbstractSeries {
                 ...rowStyle
               }}
               onClick={e => this._valueClickHandler(modifyRow(row), e)}
-              onContextMenu={e =>
-                this._valueRightClickHandler(modifyRow(row), e)
-              }
+              onContextMenu={e => this._valueRightClickHandler(modifyRow(row), e)}
               onMouseOver={e => this._valueMouseOverHandler(modifyRow(row), e)}
               onMouseOut={e => this._valueMouseOutHandler(modifyRow(row), e)}
               className={`${predefinedClassName}-path ${arcClassName} ${rowClassName}`}
@@ -229,7 +254,8 @@ class ArcSeries extends AbstractSeries {
     );
   }
 }
-ArcSeries.propTypes = {
+// runtime propTypes/defaultProps kept for JS consumers
+(ArcSeries as any).propTypes = {
   ...AbstractSeries.propTypes,
   ...getScalePropTypesByAttribute('radius'),
   ...getScalePropTypesByAttribute('angle'),
@@ -240,7 +266,7 @@ ArcSeries.propTypes = {
   arcClassName: PropTypes.string,
   padAngle: PropTypes.oneOfType([PropTypes.func, PropTypes.number])
 };
-ArcSeries.defaultProps = defaultProps;
+(ArcSeries as any).defaultProps = defaultProps;
 ArcSeries.displayName = 'ArcSeries';
 
 export default ArcSeries;

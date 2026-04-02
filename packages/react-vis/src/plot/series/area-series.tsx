@@ -30,24 +30,57 @@ import {getCombinedClassName} from 'utils/styling-utils';
 
 import AbstractSeries from './abstract-series';
 
+interface DataPoint {
+  x?: number;
+  y?: number;
+  // other properties on a data point are usually numeric or small scalars
+  [key: string]: number | string | boolean | null | undefined;
+}
+
+type XYAccessor = (d: DataPoint) => number;
+
+type CurveType = keyof typeof d3Shape | Function | null | undefined;
+
+import type {AnimationStyle} from 'animation';
+
+interface AreaSeriesProps {
+  animation?: AnimationStyle | null;
+  className?: string;
+  curve?: CurveType;
+  data?: DataPoint[];
+  marginLeft?: number;
+  marginTop?: number;
+  style?: React.CSSProperties;
+  nullAccessor?: (d: DataPoint) => boolean;
+  getNull?: (d: DataPoint) => boolean;
+}
+
 const predefinedClassName = 'rv-xy-plot__series rv-xy-plot__series--line';
 
 class AreaSeries extends AbstractSeries {
-  _renderArea(data, x, y0, y, curve, getNull) {
-    let area = d3Shape.area();
-    if (curve !== null) {
-      if (typeof curve === 'string' && d3Shape[curve]) {
-        area = area.curve(d3Shape[curve]);
+  _renderArea(
+    data: DataPoint[],
+    x: XYAccessor,
+    y0: XYAccessor,
+    y: XYAccessor,
+    curve: CurveType,
+    getNull: (d: DataPoint) => boolean
+  ): string {
+    // Prefer to rely on d3-shape inferred types where available; only localize dynamic lookups.
+    let area = d3Shape.area<DataPoint>();
+    if (curve != null) {
+      if (typeof curve === 'string' && (d3Shape as any)[curve]) {
+        // dynamic curve lookup on the d3-shape module (keys like 'curveBasis')
+        area = area.curve((d3Shape as any)[curve]);
       } else if (typeof curve === 'function') {
-        area = area.curve(curve);
+        area = area.curve(curve as unknown as any);
       }
     }
     area = area.defined(getNull);
-    area = area
-      .x(x)
-      .y0(y0)
-      .y1(y);
-    return area(data);
+    area = area.x(x).y0(y0).y1(y);
+    // area(data) returns a string or null
+    const result = area(data);
+    return result == null ? '' : result;
   }
 
   render() {
@@ -56,38 +89,38 @@ class AreaSeries extends AbstractSeries {
       className,
       curve,
       data,
-      marginLeft,
-      marginTop,
-      style
-    } = this.props;
+      marginLeft = 0,
+      marginTop = 0,
+      style,
+      nullAccessor,
+      getNull
+    } = this.props as AreaSeriesProps;
 
-    if (this.props.nullAccessor) {
+    if (nullAccessor) {
       warning('nullAccessor has been renamed to getNull', true);
     }
 
-    if (!data) {
+    if (!data || data.length === 0) {
       return null;
     }
 
     if (animation) {
       return (
-        <Animation {...this.props} animatedProps={ANIMATED_SERIES_PROPS}>
-          <AreaSeries {...this.props} animation={null} />
+        <Animation {...(this.props as AreaSeriesProps)} animatedProps={ANIMATED_SERIES_PROPS}>
+          <AreaSeries {...(this.props as AreaSeriesProps)} animation={null} />
         </Animation>
       );
     }
 
-    const x = this._getAttributeFunctor('x');
-    const y = this._getAttributeFunctor('y');
-    const y0 = this._getAttr0Functor('y');
-    const stroke =
-      this._getAttributeValue('stroke') || this._getAttributeValue('color');
-    const fill =
-      this._getAttributeValue('fill') || this._getAttributeValue('color');
+    const x = this._getAttributeFunctor('x') as XYAccessor;
+    const y = this._getAttributeFunctor('y') as XYAccessor;
+    const y0 = this._getAttr0Functor('y') as XYAccessor;
+    const stroke = (this._getAttributeValue('stroke') || this._getAttributeValue('color')) as string | undefined;
+    const fill = (this._getAttributeValue('fill') || this._getAttributeValue('color')) as string | undefined;
     const newOpacity = this._getAttributeValue('opacity');
-    const opacity = Number.isFinite(newOpacity) ? newOpacity : DEFAULT_OPACITY;
-    const getNull = this.props.nullAccessor || this.props.getNull;
-    const d = this._renderArea(data, x, y0, y, curve, getNull);
+    const opacity = Number.isFinite(newOpacity as number) ? (newOpacity as number) : DEFAULT_OPACITY;
+    const getNullFn = nullAccessor ?? getNull ?? (() => true);
+    const d = this._renderArea(data as DataPoint[], x, y0, y, curve as CurveType, getNullFn);
 
     return (
       <path
@@ -100,8 +133,8 @@ class AreaSeries extends AbstractSeries {
         onContextMenu={this._seriesRightClickHandler}
         style={{
           opacity,
-          stroke,
-          fill,
+          stroke: stroke as any,
+          fill: fill as any,
           ...style
         }}
       />
@@ -110,11 +143,13 @@ class AreaSeries extends AbstractSeries {
 }
 
 AreaSeries.displayName = 'AreaSeries';
-AreaSeries.propTypes = {
+
+// Keep runtime PropTypes/defaultProps for JS consumers
+(AreaSeries as any).propTypes = {
   ...AbstractSeries.propTypes,
   getNull: PropTypes.func
 };
-AreaSeries.defaultProps = {
+(AreaSeries as any).defaultProps = {
   ...AbstractSeries.defaultProps,
   getNull: () => true
 };

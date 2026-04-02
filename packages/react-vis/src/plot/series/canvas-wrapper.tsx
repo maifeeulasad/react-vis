@@ -34,7 +34,12 @@ const MAX_DRAWS = 30;
  * @param {Number} width - width of the canvas
  * @param {Array} layers - the layer objects to render
  */
-function engageDrawLoop(ctx, height, width, layers) {
+function engageDrawLoop(
+  ctx: CanvasRenderingContext2D | null,
+  height: number,
+  width: number,
+  layers: any[]
+) {
   let drawIteration = 0;
   // using setInterval because request animation frame goes too fast
   const drawCycle = setInterval(() => {
@@ -58,7 +63,13 @@ function engageDrawLoop(ctx, height, width, layers) {
  * @param {Array} layers - the layer objects to render
  * @param {Number} drawIteration - width of the canvas
  */
-function drawLayers(ctx, height, width, layers, drawIteration) {
+function drawLayers(
+  ctx: CanvasRenderingContext2D,
+  height: number,
+  width: number,
+  layers: any[],
+  drawIteration: number
+) {
   ctx.clearRect(0, 0, width, height);
   layers.forEach(layer => {
     const {interpolator, newProps, animation} = layer;
@@ -85,8 +96,8 @@ function drawLayers(ctx, height, width, layers, drawIteration) {
  * @param {Object} oldChildren the old children to be rendered.
  * @returns {Array} Object for rendering
  */
-function buildLayers(newChildren, oldChildren) {
-  return newChildren.map((child, index) => {
+function buildLayers(newChildren: any[], oldChildren: any[]): any[] {
+  return newChildren.map((child: any, index: number) => {
     const oldProps = oldChildren[index] ? oldChildren[index].props : {};
     const newProps = child.props;
 
@@ -100,39 +111,49 @@ function buildLayers(newChildren, oldChildren) {
           animatedProps: ANIMATED_SERIES_PROPS
         })
       : null;
-    const interpolator = interpolate(oldAnimatedProps, newAnimatedProps);
+    const interpolator = interpolate(oldAnimatedProps as any, (newAnimatedProps as any) || {});
 
     return {
-      renderLayer: child.type.renderLayer,
+      renderLayer: (child.type as any).renderLayer,
       newProps: child.props,
       animation: child.props.animation,
       interpolator
     };
   });
 }
-class CanvasWrapper extends Component {
-  static get defaultProps() {
+interface CanvasWrapperProps {
+  children: React.ReactElement<any>[];
+  innerHeight: number;
+  innerWidth: number;
+  marginBottom: number;
+  marginLeft: number;
+  marginRight: number;
+  marginTop: number;
+  pixelRatio?: number;
+}
+
+class CanvasWrapper extends Component<CanvasWrapperProps> {
+  canvas: HTMLCanvasElement | null = null;
+
+  static get defaultProps(): Partial<CanvasWrapperProps> {
     return {
-      pixelRatio: (window && window.devicePixelRatio) || 1
+      pixelRatio: (typeof window !== 'undefined' && window.devicePixelRatio) || 1
     };
   }
 
   componentDidMount() {
-    const ctx = this.canvas.getContext('2d');
+    const ctx = this.canvas && this.canvas.getContext('2d');
     if (!ctx) {
       return;
     }
-    const {pixelRatio} = this.props;
-    if (!ctx) {
-      return;
-    }
-    ctx.scale(pixelRatio, pixelRatio);
+    const {pixelRatio = 1} = this.props;
+    ctx.scale(pixelRatio || 1, pixelRatio || 1);
 
     this.drawChildren(null, this.props, ctx);
   }
 
-  componentDidUpdate(oldProps) {
-    this.drawChildren(oldProps, this.props, this.canvas.getContext('2d'));
+  componentDidUpdate(oldProps: CanvasWrapperProps) {
+    this.drawChildren(oldProps as any, this.props, this.canvas && this.canvas.getContext('2d'));
   }
 
   /**
@@ -142,7 +163,7 @@ class CanvasWrapper extends Component {
    * @param {DomRef} ctx the canvas context to be drawn on.
    * @returns {Array} Object for rendering
    */
-  drawChildren(oldProps, newProps, ctx) {
+  drawChildren(oldProps: any, newProps: CanvasWrapperProps, ctx: CanvasRenderingContext2D | null) {
     const {
       children,
       innerHeight,
@@ -156,17 +177,17 @@ class CanvasWrapper extends Component {
       return;
     }
 
-    const childrenShouldAnimate = children.find(child => child.props.animation);
+    const childrenShouldAnimate = (children as any[]).find((child: any) => child.props.animation);
 
     const height = innerHeight + marginTop + marginBottom;
     const width = innerWidth + marginLeft + marginRight;
     const layers = buildLayers(
-      newProps.children,
+      newProps.children as any[],
       oldProps ? oldProps.children : []
     );
     // if we don't need to be animating, dont! cut short
     if (!childrenShouldAnimate) {
-      drawLayers(ctx, height, width, layers);
+      drawLayers(ctx, height, width, layers, 0);
       return;
     }
 
@@ -191,8 +212,8 @@ class CanvasWrapper extends Component {
       <div style={{left: 0, top: 0}} className="rv-xy-canvas">
         <canvas
           className="rv-xy-canvas-element"
-          height={height * pixelRatio}
-          width={width * pixelRatio}
+          height={height * (pixelRatio || 1)}
+          width={width * (pixelRatio || 1)}
           style={{
             height: `${height}px`,
             width: `${width}px`
@@ -205,8 +226,8 @@ class CanvasWrapper extends Component {
   }
 }
 
-CanvasWrapper.displayName = 'CanvasWrapper';
-CanvasWrapper.propTypes = {
+(CanvasWrapper as any).displayName = 'CanvasWrapper';
+(CanvasWrapper as any).propTypes = {
   marginBottom: PropTypes.number.isRequired,
   marginLeft: PropTypes.number.isRequired,
   marginRight: PropTypes.number.isRequired,

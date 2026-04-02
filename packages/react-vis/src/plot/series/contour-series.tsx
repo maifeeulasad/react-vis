@@ -30,9 +30,29 @@ import {ANIMATED_SERIES_PROPS} from 'utils/series-utils';
 import {getCombinedClassName} from 'utils/styling-utils';
 import {CONTINUOUS_COLOR_RANGE} from 'theme';
 
+interface ContourDatum {
+  x: number;
+  y: number;
+  value: number;
+  [key: string]: number | string | boolean | undefined | null | object;
+}
+
+interface ContourSeriesProps {
+  animation?: boolean | import('animation').AnimationStyle | null;
+  bandwidth?: number;
+  className?: string;
+  colorRange?: string[];
+  data?: ContourDatum[];
+  innerHeight?: number;
+  innerWidth?: number;
+  marginLeft?: number;
+  marginTop?: number;
+  style?: React.CSSProperties;
+}
+
 const predefinedClassName = 'rv-xy-plot__series rv-xy-plot__series--contour';
 
-function getDomain(data) {
+function getDomain(data: Array<{value: number}>) {
   return data.reduce(
     (acc, row) => {
       return {
@@ -57,7 +77,7 @@ class ContourSeries extends AbstractSeries {
       marginLeft,
       marginTop,
       style
-    } = this.props;
+    } = this.props as ContourSeriesProps;
 
     if (!data || !innerWidth || !innerHeight) {
       return null;
@@ -65,39 +85,41 @@ class ContourSeries extends AbstractSeries {
 
     if (animation) {
       return (
-        <Animation {...this.props} animatedProps={ANIMATED_SERIES_PROPS}>
-          <ContourSeries {...this.props} animation={null} />
+        <Animation {...(this.props as ContourSeriesProps)} animatedProps={ANIMATED_SERIES_PROPS}>
+          <ContourSeries {...(this.props as ContourSeriesProps)} animation={null} />
         </Animation>
       );
     }
 
-    const x = this._getAttributeFunctor('x');
-    const y = this._getAttributeFunctor('y');
+    const x = this._getAttributeFunctor('x') as (d: ContourDatum) => number;
+    const y = this._getAttributeFunctor('y') as (d: ContourDatum) => number;
 
-    const contouredData = contourDensity()
-      .x(d => x(d))
-      .y(d => y(d))
-      .size([innerWidth, innerHeight])
-      .bandwidth(bandwidth)(data);
+    const contouredData = (contourDensity<ContourDatum>()
+      .x((d: ContourDatum) => x(d))
+      .y((d: ContourDatum) => y(d))
+      .size([innerWidth as number, innerHeight as number])
+      .bandwidth((bandwidth ?? 40) as number) as any)(data as ContourDatum[]);
 
-    const geo = geoPath();
-    const {min, max} = getDomain(contouredData);
-    const colorScale = scaleLinear()
+    const geo = geoPath() as (obj: any) => string | null;
+    const contours = contouredData as Array<{value: number; [key: string]: any}>;
+    const {min, max} = getDomain(contours);
+    const colorScale = scaleLinear<string>()
       .domain([min, max])
-      .range(colorRange || CONTINUOUS_COLOR_RANGE);
+      .range((colorRange || CONTINUOUS_COLOR_RANGE) as string[]);
     return (
       <g
         className={getCombinedClassName(predefinedClassName, className)}
         transform={`translate(${marginLeft},${marginTop})`}
       >
-        {contouredData.map((polygon, index) => {
+        {contours.map((polygon, index) => {
+          const pathD = geo(polygon) ?? undefined;
           return (
             <path
               className="rv-xy-plot__series--contour-line"
               key={`rv-xy-plot__series--contour-line-${index}`}
-              d={geo(polygon)}
+              d={pathD}
               style={{
-                fill: colorScale(polygon.value),
+                fill: (colorScale(polygon.value) as unknown) as string,
                 ...style
               }}
             />

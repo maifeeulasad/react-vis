@@ -27,6 +27,26 @@ import Animation, {AnimationPropType} from 'animation';
 
 import {getTicksTotalFromSize, getTickValues} from '../utils/axis-utils';
 
+interface CircularGridLinesProps {
+  centerX?: number;
+  centerY?: number;
+  width?: number;
+  height?: number;
+  top?: number;
+  left?: number;
+  rRange?: [number, number] | number[];
+  style?: React.CSSProperties;
+  tickValues?: number[];
+  tickTotal?: number;
+  animation?: unknown;
+  marginTop?: number;
+  marginBottom?: number;
+  marginLeft?: number;
+  marginRight?: number;
+  innerWidth?: number;
+  innerHeight?: number;
+}
+
 const animatedProps = [
   'xRange',
   'yRange',
@@ -41,9 +61,9 @@ const animatedProps = [
   'tickTotal'
 ];
 
-class CircularGridLines extends PureComponent {
-  _getDefaultProps() {
-    const {innerWidth, innerHeight, marginTop, marginLeft} = this.props;
+class CircularGridLines extends PureComponent<CircularGridLinesProps> {
+  _getDefaultProps(): Partial<CircularGridLinesProps> {
+    const {innerWidth = 0, innerHeight = 0, marginTop = 0, marginLeft = 0} = this.props;
     return {
       left: marginLeft,
       top: marginTop,
@@ -55,34 +75,33 @@ class CircularGridLines extends PureComponent {
   }
 
   render() {
-    const {animation, centerX, centerY} = this.props;
+    const {animation, centerX = 0, centerY = 0} = this.props;
     if (animation) {
       return (
-        <Animation {...this.props} animatedProps={animatedProps}>
-          <CircularGridLines {...this.props} animation={null} />
+        <Animation {...(this.props as any)} animatedProps={animatedProps}>
+          <CircularGridLines {...(this.props as any)} animation={null} />
         </Animation>
       );
     }
 
-    const props = {
+    const props: CircularGridLinesProps = {
       ...this._getDefaultProps(),
-      ...this.props
+      ...(this.props as CircularGridLinesProps)
     };
 
-    const {tickTotal, tickValues, marginLeft, marginTop, rRange, style} = props;
+    const {tickTotal, tickValues, marginLeft = 0, marginTop = 0, rRange, style} = props;
 
-    const xScale = getAttributeScale(props, 'x');
-    const yScale = getAttributeScale(props, 'y');
-    const values = getTickValues(xScale, tickTotal, tickValues);
+    const xScale: ((v: any) => number) | null = getAttributeScale(props as any, 'x') as any;
+    const yScale: ((v: any) => number) | null = getAttributeScale(props as any, 'y') as any;
+    const tickTotalNum: number = tickTotal ?? 0;
+    const values = getTickValues(xScale as any, tickTotalNum, tickValues);
     return (
       <g
-        transform={`translate(${xScale(centerX) + marginLeft},${yScale(
-          centerY
-        ) + marginTop})`}
+        transform={`translate(${(xScale ? xScale(centerX) : 0) + marginLeft},${(yScale ? yScale(centerY) : 0) + marginTop})`}
         className="rv-xy-plot__circular-grid-lines"
       >
-        {values.reduce((res, value, index) => {
-          const radius = xScale(value);
+        {values.reduce((res: React.ReactNode[], value, index) => {
+          const radius = xScale ? xScale(value) : 0;
           if (rRange && (radius < rRange[0] || radius > rRange[1])) {
             return res;
           }
@@ -100,8 +119,8 @@ class CircularGridLines extends PureComponent {
   }
 }
 
-CircularGridLines.displayName = 'CircularGridLines';
-CircularGridLines.propTypes = {
+(CircularGridLines as any).displayName = 'CircularGridLines';
+(CircularGridLines as any).propTypes = {
   centerX: PropTypes.number,
   centerY: PropTypes.number,
   width: PropTypes.number,
@@ -124,10 +143,10 @@ CircularGridLines.propTypes = {
   innerWidth: PropTypes.number,
   innerHeight: PropTypes.number
 };
-CircularGridLines.defaultProps = {
+(CircularGridLines as any).defaultProps = {
   centerX: 0,
   centerY: 0
 };
-CircularGridLines.requiresSVG = true;
+(CircularGridLines as any).requiresSVG = true;
 
 export default CircularGridLines;

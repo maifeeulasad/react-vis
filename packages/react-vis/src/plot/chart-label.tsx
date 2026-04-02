@@ -18,33 +18,53 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 // THE SOFTWARE.
 
+
 import React from 'react';
 import PropTypes from 'prop-types';
 
 import {getCombinedClassName} from 'utils/styling-utils';
 
-class ChartLabel extends React.PureComponent {
+interface ChartLabelProps {
+  className?: string;
+  includeMargin?: boolean;
+  style?: React.SVGAttributes<SVGTextElement>;
+  text: string;
+  xPercent: number;
+  yPercent: number;
+  innerHeight?: number;
+  innerWidth?: number;
+  marginTop?: number;
+  marginBottom?: number;
+  marginLeft?: number;
+  marginRight?: number;
+}
+
+class ChartLabel extends React.PureComponent<ChartLabelProps> {
   static get requiresSVG() {
     return true;
   }
 
+  static displayName?: string;
+  static propTypes?: Record<string, any>;
+  static defaultProps?: Partial<ChartLabelProps>;
+
   render() {
     const {
       // rv defined
-      innerHeight,
-      innerWidth,
-      marginBottom,
-      marginLeft,
-      marginRight,
-      marginTop,
+      innerHeight = 0,
+      innerWidth = 0,
+      marginBottom = 0,
+      marginLeft = 0,
+      marginRight = 0,
+      marginTop = 0,
       // user defined
-      className,
-      includeMargin,
-      style,
-      text,
-      xPercent,
-      yPercent
-    } = this.props;
+      className = '',
+      includeMargin = true,
+      style = {},
+      text = '',
+      xPercent = 0,
+      yPercent = 0
+    } = this.props as ChartLabelProps;
     const width = innerWidth + (includeMargin ? marginLeft + marginRight : 0);
     const height = innerHeight + (includeMargin ? marginTop + marginBottom : 0);
     const xPos = width * xPercent + (includeMargin ? 0 : marginLeft);
@@ -54,7 +74,7 @@ class ChartLabel extends React.PureComponent {
         transform={`translate(${xPos}, ${yPos})`}
         className={getCombinedClassName('rv-xy-plot__axis__title', className)}
       >
-        <text {...style}>{text}</text>
+        <text {...(style as React.SVGAttributes<SVGTextElement>)}>{text}</text>
       </g>
     );
   }

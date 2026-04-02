@@ -28,6 +28,16 @@ import {ORIENTATION} from 'utils/axis-utils';
 const ADJUSTMENT_FOR_TEXT_SIZE = 16;
 const MARGIN = 6;
 const {LEFT, RIGHT, TOP, BOTTOM} = ORIENTATION;
+
+export interface AxisTitleProps {
+  width: number;
+  height: number;
+  orientation: (typeof ORIENTATION)[keyof typeof ORIENTATION];
+  style?: any;
+  title: string;
+  position?: 'start' | 'middle' | 'end';
+}
+
 const defaultProps = {
   position: 'end'
 };
@@ -38,7 +48,7 @@ const defaultProps = {
  * @param {number} height - height of axis
  * @returns {Object} Object of transformations, keyed by orientation
  */
-const transformation = (width, height) => ({
+const transformation = (width: number, height: number) => ({
   [LEFT]: {
     end: {
       x: ADJUSTMENT_FOR_TEXT_SIZE,
@@ -129,13 +139,12 @@ const propTypes = {
   title: PropTypes.string.isRequired
 };
 
-function AxisTitle({orientation, position, width, height, style, title}) {
+function AxisTitle({orientation, position = 'end', width, height, style, title}: AxisTitleProps) {
   const outerGroupTranslateX = orientation === LEFT ? width : 0;
   const outerGroupTranslateY = orientation === TOP ? height : 0;
   const outerGroupTransform = `translate(${outerGroupTranslateX}, ${outerGroupTranslateY})`;
-  const {x, y, rotation, textAnchor} = transformation(width, height)[
-    orientation
-  ][position];
+  const trans = transformation(width, height) as any;
+  const {x, y, rotation, textAnchor} = trans[orientation][position];
   const innerGroupTransform = `translate(${x}, ${y}) rotate(${rotation})`;
 
   return (

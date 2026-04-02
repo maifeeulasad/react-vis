@@ -27,6 +27,24 @@ import {getAttributeScale} from 'utils/scales-utils';
 
 const {LEFT, RIGHT, TOP, BOTTOM} = ORIENTATION;
 
+type Orientation = (typeof ORIENTATION)[keyof typeof ORIENTATION];
+
+export interface AxisTicksProps {
+  attr?: string;
+  orientation: Orientation;
+  width: number;
+  height: number;
+  style?: any;
+  tickFormat?: any;
+  tickTotal?: number;
+  tickValues?: any[];
+  tickLabelAngle?: number;
+  tickSize?: number;
+  tickSizeInner?: number;
+  tickSizeOuter?: number;
+  tickPadding?: number;
+}
+
 const propTypes = {
   height: PropTypes.number.isRequired,
   orientation: PropTypes.oneOf([LEFT, RIGHT, TOP, BOTTOM]).isRequired,
@@ -38,15 +56,15 @@ const defaultProps = {
   style: {}
 };
 
-function _getTickFormatFn(scale, tickTotal, tickFormat) {
+function _getTickFormatFn(scale: any, tickTotal: number, tickFormat: any) {
   return !tickFormat
     ? scale.tickFormat
       ? scale.tickFormat(tickTotal)
-      : v => v
+      : (v: any) => v
     : tickFormat;
 }
 
-class AxisTicks extends React.Component {
+class AxisTicks extends React.Component<AxisTicksProps> {
   /**
    * Check if axis ticks should be mirrored (for the right and top positions.
    * @returns {boolean} True if mirrored.
@@ -59,11 +77,11 @@ class AxisTicks extends React.Component {
 
   _getTickContainerPropsGetterFn() {
     if (this._isAxisVertical()) {
-      return pos => {
+      return (pos: number) => {
         return {transform: `translate(0, ${pos})`};
       };
     }
-    return pos => {
+    return (pos: number) => {
       return {transform: `translate(${pos}, 0)`};
     };
   }
@@ -74,13 +92,10 @@ class AxisTicks extends React.Component {
    * @private
    */
   _getTickLabelProps() {
-    const {
-      orientation,
-      tickLabelAngle,
-      tickSize,
-      tickSizeOuter = tickSize,
-      tickPadding = tickSize
-    } = this.props;
+    const {orientation, tickLabelAngle} = this.props;
+    const tickSize = this.props.tickSize ?? 0;
+    const tickSizeOuter = this.props.tickSizeOuter ?? tickSize;
+    const tickPadding = this.props.tickPadding ?? tickSize;
 
     // Assign the text orientation inside the label of the tick mark.
     let textAnchor;
@@ -130,10 +145,10 @@ class AxisTicks extends React.Component {
    */
   _getTickLineProps() {
     const {
-      tickSize,
+      tickSize = 0,
       tickSizeOuter = tickSize,
       tickSizeInner = tickSize
-    } = this.props;
+    } = this.props as Required<Pick<AxisTicksProps, 'tickSize' | 'tickSizeOuter' | 'tickSizeInner'>>;
     const isVertical = this._isAxisVertical();
     const tickXAttr = isVertical ? 'y' : 'x';
     const tickYAttr = isVertical ? 'x' : 'y';
@@ -171,26 +186,26 @@ class AxisTicks extends React.Component {
     const x = orientation === LEFT ? width : 0;
     const y = orientation === TOP ? height : 0;
 
-    const scale = getAttributeScale(this.props, attr);
+    const scale = attr ? getAttributeScale(this.props, attr) : null;
 
-    const values = getTickValues(scale, tickTotal, tickValues);
-    const tickFormatFn = _getTickFormatFn(scale, tickTotal, tickFormat);
+    const values = scale ? getTickValues(scale, tickTotal ?? 0, tickValues) : [];
+    const tickFormatFn = scale ? _getTickFormatFn(scale, tickTotal ?? 0, tickFormat) : (v: any) => v;
 
     const translateFn = this._getTickContainerPropsGetterFn();
     const pathProps = this._getTickLineProps();
     const textProps = this._getTickLabelProps();
 
     const ticks = values.map((v, i) => {
-      const pos = scale(v);
-      const labelNode = tickFormatFn(v, i, scale, tickTotal);
+      const pos = scale ? (scale as any)(v) : 0;
+      const labelNode: any = tickFormatFn(v, i, scale, tickTotal ?? 0);
       const shouldRenderAsOwnNode =
         React.isValidElement(labelNode) &&
-        !['tspan', 'textPath'].includes(labelNode.type);
+        !(typeof labelNode.type === 'string' && ['tspan', 'textPath'].includes(labelNode.type));
       const shouldAddProps = labelNode && typeof labelNode.type !== 'string';
       return (
         <g
           key={i}
-          {...translateFn(pos, 0)}
+          {...(translateFn(pos) as any)}
           className="rv-xy-plot__axis__tick"
           style={style}
         >
@@ -200,19 +215,18 @@ class AxisTicks extends React.Component {
             style={{...style, ...style.line}}
           />
           {shouldRenderAsOwnNode ? (
-            React.cloneElement(
-              labelNode,
+            React.cloneElement(labelNode as any,
               shouldAddProps
-                ? {
+                ? ({
                     ...textProps,
                     containerWidth: width,
                     tickCount: values.length
-                  }
+                  } as any)
                 : undefined
             )
           ) : (
             <text
-              {...textProps}
+              {...(textProps as any)}
               className="rv-xy-plot__axis__tick__text"
               style={{...style, ...style.text}}
             >
@@ -234,9 +248,9 @@ class AxisTicks extends React.Component {
   }
 }
 
-AxisTicks.defaultProps = defaultProps;
-AxisTicks.displayName = 'AxisTicks';
-AxisTicks.propTypes = propTypes;
-AxisTicks.requiresSVG = true;
+(AxisTicks as any).defaultProps = defaultProps;
+(AxisTicks as any).displayName = 'AxisTicks';
+(AxisTicks as any).propTypes = propTypes;
+(AxisTicks as any).requiresSVG = true;
 
 export default AxisTicks;

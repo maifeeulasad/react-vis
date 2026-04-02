@@ -26,6 +26,15 @@ import {ORIENTATION} from 'utils/axis-utils';
 
 const {LEFT, RIGHT, TOP, BOTTOM} = ORIENTATION;
 
+type Orientation = (typeof ORIENTATION)[keyof typeof ORIENTATION];
+
+export interface AxisLineProps {
+  orientation: Orientation;
+  width: number;
+  height: number;
+  style?: React.CSSProperties | any;
+}
+
 const propTypes = {
   height: PropTypes.number.isRequired,
   style: PropTypes.object,
@@ -37,7 +46,7 @@ const defaultProps = {
   style: {}
 };
 
-function AxisLine({orientation, width, height, style}) {
+function AxisLine({orientation, width, height, style}: AxisLineProps) {
   let lineProps;
   if (orientation === LEFT) {
     lineProps = {

@@ -6,11 +6,12 @@ const MiniCssExtractPlugin = require('mini-css-extract-plugin');
 
 const entry = {app: './app'};
 const jsRule = {
-  test: /\.js$/,
-  loader: 'babel-loader',
+  test: /\.(ts|tsx|js|jsx)$/,
+  loader: 'ts-loader',
   exclude: [/node_modules/],
   options: {
-    rootMode: 'upward'
+    configFile: path.resolve(__dirname, '..', 'react-vis', 'tsconfig.json'),
+    transpileOnly: true
   }
 };
 const isProd = process.env.NODE_ENV === 'production';

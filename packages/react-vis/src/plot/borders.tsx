@@ -22,6 +22,25 @@ import React from 'react';
 import PropTypes from 'prop-types';
 import {getCombinedClassName} from 'utils/styling-utils';
 
+interface BorderStyleBlock {
+  all?: React.CSSProperties;
+  bottom?: React.CSSProperties;
+  left?: React.CSSProperties;
+  right?: React.CSSProperties;
+  top?: React.CSSProperties;
+}
+
+interface BordersProps {
+  style?: BorderStyleBlock;
+  className?: string;
+  marginTop?: number;
+  marginBottom?: number;
+  marginLeft?: number;
+  marginRight?: number;
+  innerWidth?: number;
+  innerHeight?: number;
+} 
+
 const propTypes = {
   style: PropTypes.shape({
     bottom: PropTypes.object,
@@ -46,16 +65,16 @@ const CLASSES = {
   top: 'rv-xy-plot__borders-top'
 };
 
-function Borders(props) {
+function Borders(props: BordersProps) {
   const {
-    marginTop,
-    marginBottom,
-    marginLeft,
-    marginRight,
-    innerWidth,
-    innerHeight,
-    style,
-    className
+    marginTop = 0,
+    marginBottom = 0,
+    marginLeft = 0,
+    marginRight = 0,
+    innerWidth = 0,
+    innerHeight = 0,
+    style = {},
+    className = ''
   } = props;
   const height = innerHeight + marginTop + marginBottom;
   const width = innerWidth + marginLeft + marginRight;
@@ -63,7 +82,7 @@ function Borders(props) {
     <g className={getCombinedClassName(CLASSES.container, className)}>
       <rect
         className={getCombinedClassName(CLASSES.bottom, `${className}-bottom`)}
-        style={{...style.all, ...style.bottom}}
+        style={{...(style.all || {}), ...(style.bottom || {})}}
         x={0}
         y={height - marginBottom}
         width={width}
@@ -71,7 +90,7 @@ function Borders(props) {
       />
       <rect
         className={getCombinedClassName(CLASSES.left, `${className}-left`)}
-        style={{...style.all, ...style.left}}
+        style={{...(style.all || {}), ...(style.left || {})}}
         x={0}
         y={0}
         width={marginLeft}
@@ -79,7 +98,7 @@ function Borders(props) {
       />
       <rect
         className={getCombinedClassName(CLASSES.right, `${className}-right`)}
-        style={{...style.all, ...style.right}}
+        style={{...(style.all || {}), ...(style.right || {})}}
         x={width - marginRight}
         y={0}
         width={marginRight}
@@ -87,7 +106,7 @@ function Borders(props) {
       />
       <rect
         className={getCombinedClassName(CLASSES.top, `${className}-top`)}
-        style={{...style.all, ...style.top}}
+        style={{...(style.all || {}), ...(style.top || {})}}
         x={0}
         y={0}
         width={width}

@@ -28,8 +28,12 @@ import Axis from './axis';
 
 const {LEFT, RIGHT} = ORIENTATION;
 
+export interface YAxisProps extends React.ComponentProps<typeof Axis> {
+  orientation?: (typeof ORIENTATION)[keyof typeof ORIENTATION];
+}
+
 const propTypes = {
-  ...Axis.propTypes,
+  ...(Axis as any).propTypes,
   orientation: PropTypes.oneOf([LEFT, RIGHT])
 };
 
@@ -39,8 +43,8 @@ const defaultProps = {
   attrAxis: 'x'
 };
 
-function YAxis(props) {
-  return <Axis {...props} />;
+function YAxis(props: YAxisProps) {
+  return <Axis {...(props as any)} />;
 }
 
 YAxis.displayName = 'YAxis';
@@ -48,4 +52,4 @@ YAxis.propTypes = propTypes;
 YAxis.defaultProps = defaultProps;
 YAxis.requiresSVG = true;
 
-export default YAxis;
+export default YAxis; 

@@ -32,14 +32,34 @@ const predefinedClassName = 'rv-xy-plot__series rv-xy-plot__series--whisker';
 const DEFAULT_STROKE_WIDTH = 1;
 const DEFAULT_CROSS_BAR_WIDTH = 6;
 
-/**
- * Render whisker lines for a data point.
- * @param {Object} whiskerMarkProps All the properties of the whisker mark.
- * @private
- */
-const renderWhiskerMark = whiskerMarkProps => (d, i) => {
+type WhiskerDatum = {
+  x: number;
+  y: number;
+  xVariance?: number;
+  yVariance?: number;
+  [key: string]: unknown;
+};
+
+type PointLike = {x?: number; y?: number};
+
+interface WhiskerMarkProps {
+  crossBarWidth?: number;
+  opacityFunctor?: (d: WhiskerDatum) => number | undefined;
+  sizeFunctor?: (d: WhiskerDatum) => number | undefined;
+  strokeFunctor?: (d: WhiskerDatum) => string | undefined;
+  strokeWidth?: number;
+  style?: React.CSSProperties | Record<string, unknown>;
+  valueClickHandler: (d: WhiskerDatum, e: React.MouseEvent) => void;
+  valueRightClickHandler: (d: WhiskerDatum, e: React.MouseEvent) => void;
+  valueMouseOverHandler: (d: WhiskerDatum, e: React.MouseEvent) => void;
+  valueMouseOutHandler: (d: WhiskerDatum, e: React.MouseEvent) => void;
+  xFunctor: (d: WhiskerDatum | PointLike) => number;
+  yFunctor: (d: WhiskerDatum | PointLike) => number;
+}
+
+const renderWhiskerMark = (whiskerMarkProps: WhiskerMarkProps) => (d: WhiskerDatum, i: number) => {
   const {
-    crossBarWidth,
+    crossBarWidth = DEFAULT_CROSS_BAR_WIDTH,
     opacityFunctor,
     sizeFunctor,
     strokeFunctor,
@@ -53,31 +73,31 @@ const renderWhiskerMark = whiskerMarkProps => (d, i) => {
     yFunctor
   } = whiskerMarkProps;
 
-  const r = sizeFunctor ? sizeFunctor(d) : 0;
+  const r = sizeFunctor ? (sizeFunctor(d) ?? 0) : 0;
   const cx = xFunctor(d);
   const cy = yFunctor(d);
-  const positiveXVariance = xFunctor({x: d.x + d.xVariance / 2});
-  const negativeXVariance = xFunctor({x: d.x - d.xVariance / 2});
-  const positiveYVariance = yFunctor({y: d.y + d.yVariance / 2});
-  const negativeYVariance = yFunctor({y: d.y - d.yVariance / 2});
+  const positiveXVariance = xFunctor({x: d.x + ((d.xVariance ?? 0) / 2)});
+  const negativeXVariance = xFunctor({x: d.x - ((d.xVariance ?? 0) / 2)});
+  const positiveYVariance = yFunctor({y: d.y + ((d.yVariance ?? 0) / 2)});
+  const negativeYVariance = yFunctor({y: d.y - ((d.yVariance ?? 0) / 2)});
   /**
    * Determine whether on not we should draw whiskers in each direction.
    * We need to see an actual variance value, and also have that value extend past the
    * radius "buffer" region in which we won't be drawing (if any).
    */
-  const hasXWhiskers = positiveXVariance && cx + r < positiveXVariance;
-  const hasYWhiskers = positiveYVariance && cy - r > positiveYVariance;
+  const hasXWhiskers = typeof positiveXVariance === 'number' && cx + r < positiveXVariance;
+  const hasYWhiskers = typeof positiveYVariance === 'number' && cy - r > positiveYVariance;
   if (!hasXWhiskers && !hasYWhiskers) {
     return null;
   }
 
   const styleAttr = {
-    opacity: opacityFunctor ? opacityFunctor(d) : DEFAULT_OPACITY,
-    stroke: strokeFunctor && strokeFunctor(d),
+    opacity: opacityFunctor ? (opacityFunctor(d) ?? DEFAULT_OPACITY) : DEFAULT_OPACITY,
+    stroke: strokeFunctor ? strokeFunctor(d) : undefined,
     strokeWidth: strokeWidth || DEFAULT_STROKE_WIDTH,
-    ...style
-  };
-  const crossBarExtension = crossBarWidth / 2;
+    ...(style || {})
+  } as React.CSSProperties;
+  const crossBarExtension = (crossBarWidth || DEFAULT_CROSS_BAR_WIDTH) / 2;
 
   const rightLineAttrs = {
     x1: cx + r,
@@ -141,10 +161,10 @@ const renderWhiskerMark = whiskerMarkProps => (d, i) => {
     <g
       className="mark-whiskers"
       key={i}
-      onClick={e => valueClickHandler(d, e)}
-      onContextMenu={e => valueRightClickHandler(d, e)}
-      onMouseOver={e => valueMouseOverHandler(d, e)}
-      onMouseOut={e => valueMouseOutHandler(d, e)}
+      onClick={(e: React.MouseEvent) => valueClickHandler(d, e)}
+      onContextMenu={(e: React.MouseEvent) => valueRightClickHandler(d, e)}
+      onMouseOver={(e: React.MouseEvent) => valueMouseOverHandler(d, e)}
+      onMouseOut={(e: React.MouseEvent) => valueMouseOutHandler(d, e)}
     >
       {hasXWhiskers ? (
         <g className="x-whiskers">
@@ -166,7 +186,20 @@ const renderWhiskerMark = whiskerMarkProps => (d, i) => {
   );
 };
 
+interface WhiskerSeriesProps {
+  animation?: {nonAnimatedProps?: string[]} | boolean | null;
+  className?: string;
+  crossBarWidth?: number;
+  data?: WhiskerDatum[];
+  marginLeft?: number;
+  marginTop?: number;
+  strokeWidth?: number;
+  style?: React.CSSProperties | Record<string, unknown>;
+}
+
 class WhiskerSeries extends AbstractSeries {
+  props!: WhiskerSeriesProps;
+
   render() {
     const {
       animation,
@@ -177,7 +210,7 @@ class WhiskerSeries extends AbstractSeries {
       marginTop,
       strokeWidth,
       style
-    } = this.props;
+    } = this.props as WhiskerSeriesProps;
     if (!data) {
       return null;
     }

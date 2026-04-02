@@ -27,8 +27,10 @@ import {DIRECTION} from 'utils/axis-utils';
 
 const {VERTICAL} = DIRECTION;
 
+const gridPropTypes = (GridLines as unknown as {propTypes?: PropTypes.ValidationMap<any>}).propTypes || {};
+
 const propTypes = {
-  ...GridLines.propTypes,
+  ...gridPropTypes,
   direction: PropTypes.oneOf([VERTICAL])
 };
 
@@ -37,9 +39,18 @@ const defaultProps = {
   attr: 'x'
 };
 
-function VerticalGridLines(props) {
-  return <GridLines {...props} />;
+type GridLinesProps = React.ComponentProps<typeof GridLines>;
+
+interface VerticalGridLinesComponent extends React.FC<GridLinesProps> {
+  requiresSVG?: boolean;
+  propTypes?: PropTypes.ValidationMap<any>;
+  defaultProps?: Partial<GridLinesProps>;
+  displayName?: string;
 }
+
+const VerticalGridLines: VerticalGridLinesComponent = (props) => {
+  return <GridLines {...props} />;
+};
 
 VerticalGridLines.displayName = 'VerticalGridLines';
 VerticalGridLines.propTypes = propTypes;

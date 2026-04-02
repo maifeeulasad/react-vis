@@ -28,10 +28,12 @@ import {getCombinedClassName} from 'utils/styling-utils';
 
 const predefinedClassName = 'rv-xy-plot__series rv-xy-plot__series--label';
 
-const getTextAnchor = (labelAnchorX, leftOfMiddle) => {
+type TextAnchor = 'start' | 'middle' | 'end' | string;
+
+const getTextAnchor = (labelAnchorX?: string, leftOfMiddle?: boolean): TextAnchor => {
   return labelAnchorX ? labelAnchorX : leftOfMiddle ? 'start' : 'end';
 };
-const getDominantBaseline = (labelAnchorY, aboveMiddle) => {
+const getDominantBaseline = (labelAnchorY?: string, aboveMiddle?: boolean): string => {
   return labelAnchorY
     ? labelAnchorY
     : aboveMiddle
@@ -39,38 +41,69 @@ const getDominantBaseline = (labelAnchorY, aboveMiddle) => {
     : 'text-after-edge';
 };
 
+interface LabelDatum {
+  x?: number | string;
+  y?: number | string;
+  angle?: number;
+  radius?: number;
+  label?: string;
+  xOffset?: number;
+  yOffset?: number;
+  style?: React.CSSProperties;
+  rotation?: number;
+  [key: string]: any;
+}
+
+interface LabelSeriesProps {
+  animation?: boolean;
+  allowOffsetToBeReversed?: boolean;
+  className?: string;
+  data: LabelDatum[];
+  _data?: LabelDatum[];
+  getLabel?: (d: LabelDatum) => React.ReactNode;
+  marginLeft?: number;
+  marginTop?: number;
+  rotation?: number;
+  style?: React.CSSProperties;
+  xRange: number[];
+  yRange: number[];
+  labelAnchorX?: string;
+  labelAnchorY?: string;
+}
+
 class LabelSeries extends AbstractSeries {
   render() {
+    const props = this.props as LabelSeriesProps;
     const {
       animation,
       allowOffsetToBeReversed,
       className,
       data,
       _data,
-      getLabel,
-      marginLeft,
-      marginTop,
-      rotation,
-      style,
-      xRange,
-      yRange,
+      getLabel = (d: LabelDatum) => d.label,
+      marginLeft = 0,
+      marginTop = 0,
+      rotation = 0,
+      style = {},
+      xRange = [0, 0],
+      yRange = [0, 0],
       labelAnchorX,
       labelAnchorY
-    } = this.props;
-    if (!data) {
+    } = props;
+    if (!data || data.length === 0) {
       return null;
     }
 
     if (animation) {
       return (
-        <Animation {...this.props} animatedProps={ANIMATED_SERIES_PROPS}>
-          <LabelSeries {...this.props} animation={null} _data={data} />
+        <Animation {...(this.props as LabelSeriesProps)} animatedProps={ANIMATED_SERIES_PROPS}>
+          <LabelSeries {...(this.props as LabelSeriesProps)} animation={null} _data={data} />
         </Animation>
       );
     }
 
-    const xFunctor = this._getAttributeFunctor('x');
-    const yFunctor = this._getAttributeFunctor('y');
+    const xFunctor = this._getAttributeFunctor('x') as (d: LabelDatum) => number;
+    const yFunctor = this._getAttributeFunctor('y') as (d: LabelDatum) => number;
 
     return (
       <g
@@ -78,8 +111,8 @@ class LabelSeries extends AbstractSeries {
         transform={`translate(${marginLeft},${marginTop})`}
         style={style}
       >
-        {data.reduce((res, d, i) => {
-          const {style: markStyle, xOffset, yOffset} = d;
+        {data.reduce((res: React.ReactNode[], d: LabelDatum, i: number) => {
+          const {style: markStyle = {}, xOffset = 0, yOffset = 0} = d;
           if (!getLabel(d)) {
             return res;
           }
@@ -97,18 +130,19 @@ class LabelSeries extends AbstractSeries {
 
           const hasRotationValueSet = d.rotation === 0 || d.rotation;
           const labelRotation = hasRotationValueSet ? d.rotation : rotation;
-          const attrs = {
-            dominantBaseline: getDominantBaseline(labelAnchorY, aboveMiddle),
+          const attrs: React.SVGProps<SVGTextElement> = {
+            // cast to satisfy strict SVG prop unions for values coming from data or user props
+            dominantBaseline: getDominantBaseline(labelAnchorY, aboveMiddle) as any,
             className: 'rv-xy-plot__series--label-text',
             onClick: e => this._valueClickHandler(d, e),
             onContextMenu: e => this._valueRightClickHandler(d, e),
             onMouseOver: e => this._valueMouseOverHandler(d, e),
             onMouseOut: e => this._valueMouseOutHandler(d, e),
-            textAnchor: getTextAnchor(labelAnchorX, leftOfMiddle),
+            textAnchor: getTextAnchor(labelAnchorX, leftOfMiddle) as any,
             x,
             y,
             transform: `rotate(${labelRotation},${x},${y})`,
-            ...markStyle
+            ...(markStyle as any)
           };
           const textContent = getLabel(_data ? _data[i] : d);
           return res.concat([
@@ -151,7 +185,7 @@ LabelSeries.defaultProps = {
   ...AbstractSeries.defaultProps,
   animation: false,
   rotation: 0,
-  getLabel: d => d.label
+  getLabel: (d: LabelDatum) => d.label
 };
 LabelSeries.displayName = 'LabelSeries';
 export default LabelSeries;

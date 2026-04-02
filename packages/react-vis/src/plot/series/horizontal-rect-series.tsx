@@ -24,7 +24,7 @@ import AbstractSeries from './abstract-series';
 import RectSeries from './rect-series';
 
 class HorizontalRectSeries extends AbstractSeries {
-  static getParentConfig(attr) {
+  static getParentConfig(attr: string): {isDomainAdjustmentNeeded: boolean; zeroBaseValue: boolean} {
     const isDomainAdjustmentNeeded = false;
     const zeroBaseValue = attr === 'x';
     return {

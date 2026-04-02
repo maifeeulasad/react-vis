@@ -21,16 +21,27 @@
 import AbstractSeries from './abstract-series';
 import RectSeries from './rect-series-canvas';
 
+interface RectSeriesCanvasLike {
+  data?: Record<string, unknown>[];
+  linePosAttr?: string;
+  lineSizeAttr?: string;
+  valuePosAttr?: string;
+  valueSizeAttr?: string;
+  marginLeft?: number;
+  marginTop?: number;
+  [key: string]: unknown;
+}
+
 class HorizontalRectSeriesCanvas extends AbstractSeries {
-  static get requiresSVG() {
+  static get requiresSVG(): boolean {
     return false;
   }
 
-  static get isCanvas() {
+  static get isCanvas(): boolean {
     return true;
   }
 
-  static getParentConfig(attr) {
+  static getParentConfig(attr: string): {isDomainAdjustmentNeeded: boolean; zeroBaseValue: boolean} {
     const isDomainAdjustmentNeeded = false;
     const zeroBaseValue = attr === 'y';
     return {
@@ -39,7 +50,7 @@ class HorizontalRectSeriesCanvas extends AbstractSeries {
     };
   }
 
-  static renderLayer(props, ctx) {
+  static renderLayer(props: RectSeriesCanvasLike, ctx: CanvasRenderingContext2D) {
     RectSeries.renderLayer(
       {
         ...props,

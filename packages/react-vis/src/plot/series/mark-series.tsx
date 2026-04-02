@@ -29,31 +29,70 @@ import {DEFAULT_SIZE, DEFAULT_OPACITY} from 'theme';
 
 import AbstractSeries from './abstract-series';
 
+type Primitive = string | number | boolean | null | undefined;
+
+type DataPoint = Record<string, Primitive | Primitive[] | Record<string, Primitive>>;
+
+type FillAccessor = (d: DataPoint) => string | undefined;
+type StrokeAccessor = (d: DataPoint) => string | undefined;
+type SizeAccessor = (d: DataPoint) => number | undefined;
+type OpacityAccessor = (d: DataPoint) => number | undefined;
+type XYAccessor = (d: DataPoint) => number;
+
+interface ScalingFunctions {
+  fill?: FillAccessor;
+  opacity?: OpacityAccessor;
+  size?: SizeAccessor;
+  stroke?: StrokeAccessor;
+  x: XYAccessor;
+  y: XYAccessor;
+}
+
+interface MarkSeriesProps {
+  animation?: object | null;
+  className?: string;
+  data?: DataPoint[];
+  marginLeft?: number;
+  marginTop?: number;
+  strokeWidth?: number;
+  style?: React.CSSProperties;
+  nullAccessor?: ((d: DataPoint) => boolean) | undefined;
+  getNull?: ((d: DataPoint) => boolean) | undefined;
+}
+
 const predefinedClassName = 'rv-xy-plot__series rv-xy-plot__series--mark';
 const DEFAULT_STROKE_WIDTH = 1;
 
 class MarkSeries extends AbstractSeries {
-  _renderCircle(d, i, strokeWidth, style, scalingFunctions) {
+  props!: MarkSeriesProps;
+
+  _renderCircle(
+    d: DataPoint,
+    i: number,
+    strokeWidth: number | undefined,
+    style: React.CSSProperties | undefined,
+    scalingFunctions: ScalingFunctions
+  ) {
     const {fill, opacity, size, stroke, x, y} = scalingFunctions;
 
     const attrs = {
-      r: size ? size(d) : DEFAULT_SIZE,
+      r: size ? size(d) ?? DEFAULT_SIZE : DEFAULT_SIZE,
       cx: x(d),
       cy: y(d),
       style: {
-        opacity: opacity ? opacity(d) : DEFAULT_OPACITY,
-        stroke: stroke && stroke(d),
-        fill: fill && fill(d),
-        strokeWidth: strokeWidth || DEFAULT_STROKE_WIDTH,
+        opacity: opacity ? opacity(d) ?? DEFAULT_OPACITY : DEFAULT_OPACITY,
+        stroke: stroke ? stroke(d) : undefined,
+        fill: fill ? fill(d) : undefined,
+        strokeWidth: strokeWidth ?? DEFAULT_STROKE_WIDTH,
         ...style
       },
       key: i,
-      onClick: e => this._valueClickHandler(d, e),
-      onContextMenu: e => this._valueRightClickHandler(d, e),
-      onMouseOver: e => this._valueMouseOverHandler(d, e),
-      onMouseOut: e => this._valueMouseOutHandler(d, e)
+      onClick: (e: React.MouseEvent<SVGCircleElement>) => this._valueClickHandler(d, e),
+      onContextMenu: (e: React.MouseEvent<SVGCircleElement>) => this._valueRightClickHandler(d, e),
+      onMouseOver: (e: React.MouseEvent<SVGCircleElement>) => this._valueMouseOverHandler(d, e),
+      onMouseOut: (e: React.MouseEvent<SVGCircleElement>) => this._valueMouseOutHandler(d, e)
     };
-    return <circle {...attrs} />;
+    return <circle {...(attrs as any)} />;
   }
 
   render() {
@@ -61,40 +100,38 @@ class MarkSeries extends AbstractSeries {
       animation,
       className,
       data,
-      marginLeft,
-      marginTop,
+      marginLeft = 0,
+      marginTop = 0,
       strokeWidth,
       style
-    } = this.props;
+    } = this.props as MarkSeriesProps;
 
-    if (this.props.nullAccessor) {
+    if ((this.props as any).nullAccessor) {
+      // backward compat warning
       warning('nullAccessor has been renamed to getNull', true);
     }
 
-    const getNull = this.props.nullAccessor || this.props.getNull;
+    const getNullFn = (this.props as any).nullAccessor || (this.props as any).getNull || (() => true);
 
-    if (!data) {
+    if (!data || data.length === 0) {
       return null;
     }
 
     if (animation) {
       return (
-        <Animation {...this.props} animatedProps={ANIMATED_SERIES_PROPS}>
-          <MarkSeries {...this.props} animation={null} />
+        <Animation {...(this.props as any)} animatedProps={ANIMATED_SERIES_PROPS}>
+          <MarkSeries {...(this.props as any)} animation={null} />
         </Animation>
       );
     }
 
-    const scalingFunctions = {
-      fill:
-        this._getAttributeFunctor('fill') || this._getAttributeFunctor('color'),
-      opacity: this._getAttributeFunctor('opacity'),
-      size: this._getAttributeFunctor('size'),
-      stroke:
-        this._getAttributeFunctor('stroke') ||
-        this._getAttributeFunctor('color'),
-      x: this._getAttributeFunctor('x'),
-      y: this._getAttributeFunctor('y')
+    const scalingFunctions: ScalingFunctions = {
+      fill: (this._getAttributeFunctor('fill') as unknown) as FillAccessor | undefined || (this._getAttributeFunctor('color') as unknown) as FillAccessor | undefined,
+      opacity: (this._getAttributeFunctor('opacity') as unknown) as OpacityAccessor | undefined,
+      size: (this._getAttributeFunctor('size') as unknown) as SizeAccessor | undefined,
+      stroke: (this._getAttributeFunctor('stroke') as unknown) as StrokeAccessor | undefined || (this._getAttributeFunctor('color') as unknown) as StrokeAccessor | undefined,
+      x: (this._getAttributeFunctor('x') as unknown) as XYAccessor,
+      y: (this._getAttributeFunctor('y') as unknown) as XYAccessor
     };
 
     return (
@@ -102,10 +139,9 @@ class MarkSeries extends AbstractSeries {
         className={getCombinedClassName(predefinedClassName, className)}
         transform={`translate(${marginLeft},${marginTop})`}
       >
-        {data.map((d, i) => {
+        {data.map((d: DataPoint, i: number) => {
           return (
-            getNull(d) &&
-            this._renderCircle(d, i, strokeWidth, style, scalingFunctions)
+            getNullFn(d) && this._renderCircle(d, i, strokeWidth, style, scalingFunctions)
           );
         })}
       </g>

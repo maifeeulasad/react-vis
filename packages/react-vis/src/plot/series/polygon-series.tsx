@@ -29,9 +29,15 @@ import AbstractSeries from './abstract-series';
 const predefinedClassName = 'rv-xy-plot__series rv-xy-plot__series--polygon';
 const DEFAULT_COLOR = '#12939A';
 
-const generatePath = (data, xFunctor, yFunctor) =>
+type PolygonDatum = Record<string, unknown>;
+
+const generatePath = (
+  data: PolygonDatum[],
+  xFunctor: (d: PolygonDatum) => number,
+  yFunctor: (d: PolygonDatum) => number
+): string =>
   `${data.reduce(
-    (res, row, i) => `${res} ${i ? 'L' : 'M'}${xFunctor(row)} ${yFunctor(row)}`,
+    (res: string, row: PolygonDatum, i: number) => `${res} ${i ? 'L' : 'M'}${xFunctor(row)} ${yFunctor(row)}`,
     ''
   )} Z`;
 
@@ -64,20 +70,21 @@ class PolygonSeries extends AbstractSeries {
         </Animation>
       );
     }
-    const xFunctor = this._getAttributeFunctor('x');
-    const yFunctor = this._getAttributeFunctor('y');
+    const xFunctor = this._getAttributeFunctor('x') as (d: PolygonDatum) => number;
+    const yFunctor = this._getAttributeFunctor('y') as (d: PolygonDatum) => number;
+    const pathD = generatePath(data as PolygonDatum[], xFunctor, yFunctor);
 
     return (
       <path
         {...{
           className: getCombinedClassName(predefinedClassName, className),
-          onMouseOver: e => this._seriesMouseOverHandler(data, e),
-          onMouseOut: e => this._seriesMouseOutHandler(data, e),
+          onMouseOver: this._seriesMouseOverHandler,
+          onMouseOut: this._seriesMouseOutHandler,
           onClick: this._seriesClickHandler,
           onContextMenu: this._seriesRightClickHandler,
           fill: color || DEFAULT_COLOR,
           style,
-          d: generatePath(data, xFunctor, yFunctor),
+          d: pathD,
           transform: `translate(${marginLeft},${marginTop})`
         }}
       />

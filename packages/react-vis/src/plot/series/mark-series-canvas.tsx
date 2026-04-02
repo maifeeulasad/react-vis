@@ -25,6 +25,16 @@ import {getAttributeFunctor} from 'utils/scales-utils';
 
 import AbstractSeries from './abstract-series';
 
+interface SeriesRow {
+  [key: string]: unknown;
+}
+
+interface MarkSeriesCanvasProps {
+  data?: SeriesRow[];
+  marginLeft?: number;
+  marginTop?: number;
+}
+
 class MarkSeriesCanvas extends AbstractSeries {
   static get requiresSVG() {
     return false;
@@ -34,23 +44,25 @@ class MarkSeriesCanvas extends AbstractSeries {
     return true;
   }
 
-  static renderLayer(props, ctx) {
-    const {data, marginLeft, marginTop} = props;
+  static renderLayer(props: MarkSeriesCanvasProps, ctx: CanvasRenderingContext2D) {
+    const {data, marginLeft = 0, marginTop = 0} = props;
+    if (!data || data.length === 0) {
+      return;
+    }
 
-    const x = getAttributeFunctor(props, 'x');
-    const y = getAttributeFunctor(props, 'y');
-    const size = getAttributeFunctor(props, 'size') || (() => DEFAULT_SIZE);
-    const fill =
-      getAttributeFunctor(props, 'fill') || getAttributeFunctor(props, 'color');
-    const stroke =
-      getAttributeFunctor(props, 'stroke') ||
-      getAttributeFunctor(props, 'color');
-    const opacity = getAttributeFunctor(props, 'opacity');
+    const x = (getAttributeFunctor(props as any, 'x') as ((d: SeriesRow) => number) | null) ?? (() => 0);
+    const y = (getAttributeFunctor(props as any, 'y') as ((d: SeriesRow) => number) | null) ?? (() => 0);
+    const size = (getAttributeFunctor(props as any, 'size') as ((d: SeriesRow) => number) | null) ?? (() => DEFAULT_SIZE);
+    const fill = (getAttributeFunctor(props as any, 'fill') || getAttributeFunctor(props as any, 'color')) as ((d: SeriesRow) => string) | null;
+    const stroke = (getAttributeFunctor(props as any, 'stroke') || getAttributeFunctor(props as any, 'color')) as ((d: SeriesRow) => string) | null;
+    const opacity = (getAttributeFunctor(props as any, 'opacity') as ((d: SeriesRow) => number | undefined) | null) ?? null;
 
-    data.forEach(row => {
-      const fillColor = rgb(fill(row));
-      const strokeColor = rgb(stroke(row));
-      const rowOpacity = opacity(row) || DEFAULT_OPACITY;
+    data.forEach((row: SeriesRow) => {
+      const fillVal = fill ? fill(row) : '#000';
+      const strokeVal = stroke ? stroke(row) : fillVal;
+      const fillColor = rgb(String(fillVal));
+      const strokeColor = rgb(String(strokeVal));
+      const rowOpacity = (opacity ? opacity(row) : undefined) ?? DEFAULT_OPACITY;
       ctx.beginPath();
       ctx.arc(
         x(row) + marginLeft,

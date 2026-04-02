@@ -22,7 +22,18 @@ import React from 'react';
 import PropTypes from 'prop-types';
 import * as d3Shape from 'd3-shape';
 
+import type {AnimationStyle} from 'animation';
 import Animation from 'animation';
+
+interface DataPoint {
+  x?: number;
+  y?: number;
+  [key: string]: number | string | boolean | null | undefined;
+}
+
+type XYAccessor = (d: DataPoint) => number;
+
+type CurveType = keyof typeof d3Shape | Function | null | undefined;
 import {DEFAULT_OPACITY} from 'theme';
 import {ANIMATED_SERIES_PROPS} from 'utils/series-utils';
 import {warning} from 'utils/react-utils';
@@ -37,25 +48,58 @@ const STROKE_STYLES = {
   solid: null
 };
 
+type StrokeStyle = keyof typeof STROKE_STYLES;
+
+interface LineSeriesProps {
+  animation?: AnimationStyle | null;
+  className?: string;
+  curve?: CurveType;
+  data?: DataPoint[];
+  marginLeft?: number;
+  marginTop?: number;
+  strokeDasharray?: string | undefined;
+  strokeStyle?: string | undefined;
+  strokeWidth?: number | undefined;
+  style?: React.CSSProperties;
+  nullAccessor?: (d: DataPoint) => boolean;
+  getNull?: (d: DataPoint) => boolean;
+}
+
 class LineSeries extends AbstractSeries {
-  _renderLine(data, x, y, curve, getNull) {
-    let line = d3Shape.line();
+  static displayName = 'LineSeries';
+
+  _renderLine(data: DataPoint[], x: XYAccessor, y: XYAccessor, curve: CurveType, getNull: (d: DataPoint) => boolean) {
+    let line = d3Shape.line<DataPoint>();
     if (curve !== null) {
-      if (typeof curve === 'string' && d3Shape[curve]) {
-        line = line.curve(d3Shape[curve]);
+      if (typeof curve === 'string' && (d3Shape as any)[curve]) {
+        line = line.curve((d3Shape as any)[curve]);
       } else if (typeof curve === 'function') {
-        line = line.curve(curve);
+        line = line.curve(curve as unknown as any);
       }
     }
     line = line.defined(getNull);
     line = line.x(x).y(y);
-    return line(data);
+    const result = line(data);
+    return result == null ? '' : result;
   }
 
   render() {
-    const {animation, className, data} = this.props;
+    const {
+      animation,
+      className,
+      data,
+      curve,
+      marginLeft = 0,
+      marginTop = 0,
+      strokeDasharray,
+      strokeStyle,
+      strokeWidth,
+      style,
+      nullAccessor,
+      getNull
+    } = this.props as LineSeriesProps;
 
-    if (this.props.nullAccessor) {
+    if (nullAccessor) {
       warning('nullAccessor has been renamed to getNull', true);
     }
 
@@ -65,34 +109,24 @@ class LineSeries extends AbstractSeries {
 
     if (animation) {
       return (
-        <Animation {...this.props} animatedProps={ANIMATED_SERIES_PROPS}>
-          <LineSeries {...this.props} animation={null} />
+        <Animation {...(this.props as LineSeriesProps)} animatedProps={ANIMATED_SERIES_PROPS}>
+          <LineSeries {...(this.props as LineSeriesProps)} animation={null} />
         </Animation>
       );
     }
 
-    const {
-      curve,
-      marginLeft,
-      marginTop,
-      strokeDasharray,
-      strokeStyle,
-      strokeWidth,
-      style
-    } = this.props;
-
-    const x = this._getAttributeFunctor('x');
-    const y = this._getAttributeFunctor('y');
-    const stroke =
-      this._getAttributeValue('stroke') || this._getAttributeValue('color');
+    const x = this._getAttributeFunctor('x') as XYAccessor;
+    const y = this._getAttributeFunctor('y') as XYAccessor;
+    const stroke = (this._getAttributeValue('stroke') || this._getAttributeValue('color')) as string | undefined;
     const newOpacity = this._getAttributeValue('opacity');
-    const opacity = Number.isFinite(newOpacity) ? newOpacity : DEFAULT_OPACITY;
-    const getNull = this.props.nullAccessor || this.props.getNull;
-    const d = this._renderLine(data, x, y, curve, getNull);
+    const opacity = Number.isFinite(newOpacity as number) ? (newOpacity as number) : DEFAULT_OPACITY;
+    const getNullFn = nullAccessor ?? getNull ?? (() => true);
+    const d = this._renderLine(data as DataPoint[], x, y, curve as CurveType, getNullFn);
 
+    const strokeStyleKey = (strokeStyle as StrokeStyle) || ('solid' as StrokeStyle);
     return (
       <path
-        d={d}
+        d={d || undefined}
         className={getCombinedClassName(predefinedClassName, className)}
         transform={`translate(${marginLeft},${marginTop})`}
         onMouseOver={this._seriesMouseOverHandler}
@@ -101,7 +135,7 @@ class LineSeries extends AbstractSeries {
         onContextMenu={this._seriesRightClickHandler}
         style={{
           opacity,
-          strokeDasharray: STROKE_STYLES[strokeStyle] || strokeDasharray,
+          strokeDasharray: STROKE_STYLES[strokeStyleKey] || strokeDasharray,
           strokeWidth,
           stroke,
           ...style
@@ -111,15 +145,15 @@ class LineSeries extends AbstractSeries {
   }
 }
 
-LineSeries.displayName = 'LineSeries';
-LineSeries.propTypes = {
-  ...AbstractSeries.propTypes,
+// Keep runtime propTypes/defaultProps for JS consumers
+(LineSeries as any).propTypes = {
+  ...(AbstractSeries as any).propTypes,
   strokeStyle: PropTypes.oneOf(Object.keys(STROKE_STYLES)),
   curve: PropTypes.oneOfType([PropTypes.string, PropTypes.func]),
   getNull: PropTypes.func
 };
-LineSeries.defaultProps = {
-  ...AbstractSeries.defaultProps,
+(LineSeries as any).defaultProps = {
+  ...(AbstractSeries as any).defaultProps,
   strokeStyle: 'solid',
   style: {},
   opacity: 1,

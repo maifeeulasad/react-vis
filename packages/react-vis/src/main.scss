@@ -1,9 +1,9 @@
+@use 'styles/treemap';
+@use 'styles/plot';
+@use 'styles/legends';
+@use 'styles/radial-chart';
+
 // special tag for using to check if the style file has been imported
 .react-vis-magic-css-import-rule {
   display: inherit;
 }
-
-@import 'styles/treemap';
-@import 'styles/plot';
-@import 'styles/legends';
-@import 'styles/radial-chart';

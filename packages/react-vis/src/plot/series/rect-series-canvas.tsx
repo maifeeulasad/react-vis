@@ -24,6 +24,21 @@ import {DEFAULT_OPACITY} from 'theme';
 import {getAttributeFunctor, getAttr0Functor} from 'utils/scales-utils';
 import AbstractSeries from './abstract-series';
 
+interface SeriesRow {
+  [key: string]: any;
+}
+
+interface RectSeriesCanvasProps {
+  data?: SeriesRow[];
+  linePosAttr: string;
+  lineSizeAttr: string;
+  valuePosAttr: string;
+  valueSizeAttr?: string;
+  marginLeft?: number;
+  marginTop?: number;
+}
+
+
 class RectSeriesCanvas extends AbstractSeries {
   static get requiresSVG() {
     return false;
@@ -33,29 +48,26 @@ class RectSeriesCanvas extends AbstractSeries {
     return true;
   }
 
-  static renderLayer(props, ctx) {
+  static renderLayer(props: RectSeriesCanvasProps, ctx: CanvasRenderingContext2D) {
     const {
       data,
       linePosAttr,
       lineSizeAttr,
-      marginLeft,
-      marginTop,
+      marginLeft = 0,
+      marginTop = 0,
       valuePosAttr
     } = props;
     if (!data || data.length === 0) {
       return;
     }
 
-    const line = getAttributeFunctor(props, linePosAttr);
-    const line0 = getAttr0Functor(props, linePosAttr);
-    const value = getAttributeFunctor(props, valuePosAttr);
-    const value0 = getAttr0Functor(props, valuePosAttr);
-    const fill =
-      getAttributeFunctor(props, 'fill') || getAttributeFunctor(props, 'color');
-    const stroke =
-      getAttributeFunctor(props, 'stroke') ||
-      getAttributeFunctor(props, 'color');
-    const opacity = getAttributeFunctor(props, 'opacity');
+    const line = getAttributeFunctor(props as any, linePosAttr) as (d: SeriesRow) => number;
+    const line0 = getAttr0Functor(props as any, linePosAttr) as (d: SeriesRow) => number;
+    const value = getAttributeFunctor(props as any, valuePosAttr) as (d: SeriesRow) => number;
+    const value0 = getAttr0Functor(props as any, valuePosAttr) as (d: SeriesRow) => number;
+    const fill = (getAttributeFunctor(props as any, 'fill') || getAttributeFunctor(props as any, 'color')) as (d: SeriesRow) => string;
+    const stroke = (getAttributeFunctor(props as any, 'stroke') || getAttributeFunctor(props as any, 'color')) as (d: SeriesRow) => string;
+    const opacity = getAttributeFunctor(props as any, 'opacity') as (d: SeriesRow) => number | undefined;
 
     data.forEach(row => {
       const fillColor = rgb(fill(row));

@@ -29,7 +29,28 @@ import AbstractSeries from './abstract-series';
 
 const predefinedClassName = 'rv-xy-plot__series rv-xy-plot__series--rect';
 
+type SeriesDatum = Record<string, unknown>;
+
+interface AnimationSpec {
+  nonAnimatedProps?: string[];
+}
+
+interface RectSeriesProps {
+  animation?: AnimationSpec | boolean | null;
+  className?: string;
+  data?: SeriesDatum[];
+  linePosAttr?: string;
+  lineSizeAttr?: string;
+  valuePosAttr?: string;
+  valueSizeAttr?: string;
+  marginLeft?: number;
+  marginTop?: number;
+  style?: React.CSSProperties;
+  color?: string;
+}
+
 class RectSeries extends AbstractSeries {
+  props!: RectSeriesProps;
   static get propTypes() {
     return {
       ...AbstractSeries.propTypes,
@@ -37,7 +58,7 @@ class RectSeries extends AbstractSeries {
       valuePosAttr: PropTypes.string,
       lineSizeAttr: PropTypes.string,
       valueSizeAttr: PropTypes.string
-    };
+    } as any;
   }
 
   render() {
@@ -50,8 +71,7 @@ class RectSeries extends AbstractSeries {
       marginLeft,
       marginTop,
       style,
-      valuePosAttr,
-      valueSizeAttr
+      valuePosAttr
     } = this.props;
 
     if (!data) {
@@ -66,39 +86,51 @@ class RectSeries extends AbstractSeries {
       );
     }
 
-    const lineFunctor = this._getAttributeFunctor(linePosAttr);
-    const line0Functor = this._getAttr0Functor(linePosAttr);
-    const valueFunctor = this._getAttributeFunctor(valuePosAttr);
-    const value0Functor = this._getAttr0Functor(valuePosAttr);
-    const fillFunctor =
-      this._getAttributeFunctor('fill') || this._getAttributeFunctor('color');
-    const strokeFunctor =
-      this._getAttributeFunctor('stroke') || this._getAttributeFunctor('color');
-    const opacityFunctor = this._getAttributeFunctor('opacity');
+    const lineFunctor = this._getAttributeFunctor(linePosAttr as string) as (d: SeriesDatum) => number;
+    const line0Functor = this._getAttr0Functor(linePosAttr as string) as (d: SeriesDatum) => number;
+    const valueFunctor = this._getAttributeFunctor(valuePosAttr as string) as (d: SeriesDatum) => number;
+    const value0Functor = this._getAttr0Functor(valuePosAttr as string) as (d: SeriesDatum) => number;
+    const fillFunctor = (this._getAttributeFunctor('fill') || this._getAttributeFunctor('color')) as ((d: SeriesDatum) => string | undefined) | undefined;
+    const strokeFunctor = (this._getAttributeFunctor('stroke') || this._getAttributeFunctor('color')) as ((d: SeriesDatum) => string | undefined) | undefined;
+    const opacityFunctor = this._getAttributeFunctor('opacity') as ((d: SeriesDatum) => number | undefined) | undefined;
 
     return (
       <g
         className={getCombinedClassName(predefinedClassName, className)}
-        transform={`translate(${marginLeft},${marginTop})`}
+        transform={`translate(${marginLeft || 0},${marginTop || 0})`}
       >
-        {data.map((d, i) => {
-          const attrs = {
-            style: {
-              opacity: opacityFunctor && opacityFunctor(d),
-              stroke: strokeFunctor && strokeFunctor(d),
-              fill: fillFunctor && fillFunctor(d),
-              ...style
-            },
-            [linePosAttr]: line0Functor(d),
-            [lineSizeAttr]: Math.abs(lineFunctor(d) - line0Functor(d)),
-            [valuePosAttr]: Math.min(value0Functor(d), valueFunctor(d)),
-            [valueSizeAttr]: Math.abs(-value0Functor(d) + valueFunctor(d)),
-            onClick: e => this._valueClickHandler(d, e),
-            onContextMenu: e => this._valueRightClickHandler(d, e),
-            onMouseOver: e => this._valueMouseOverHandler(d, e),
-            onMouseOut: e => this._valueMouseOutHandler(d, e)
+        {data.map((d: SeriesDatum, i: number) => {
+          const linePos = line0Functor(d);
+          const valuePos = Math.min(value0Functor(d), valueFunctor(d));
+          const lineSize = Math.abs(lineFunctor(d) - line0Functor(d));
+          const valueSize = Math.abs(-value0Functor(d) + valueFunctor(d));
+
+          const x = valuePosAttr === 'x' ? valuePos : linePos;
+          const y = valuePosAttr === 'y' ? valuePos : linePos;
+          const height = lineSizeAttr === 'height' ? lineSize : valueSize;
+          const width = lineSizeAttr === 'width' ? lineSize : valueSize;
+
+          const styleAttr: React.CSSProperties = {
+            ...(style || {}),
+            opacity: opacityFunctor ? opacityFunctor(d) : undefined,
+            stroke: strokeFunctor ? strokeFunctor(d) : undefined,
+            fill: fillFunctor ? fillFunctor(d) : undefined
           };
-          return <rect key={String(i)} {...attrs} />;
+
+          return (
+            <rect
+              key={String(i)}
+              style={styleAttr}
+              x={x as number}
+              y={y as number}
+              width={width as number}
+              height={height as number}
+              onClick={(e: React.MouseEvent) => this._valueClickHandler(d, e)}
+              onContextMenu={(e: React.MouseEvent) => this._valueRightClickHandler(d, e)}
+              onMouseOver={(e: React.MouseEvent) => this._valueMouseOverHandler(d, e)}
+              onMouseOut={(e: React.MouseEvent) => this._valueMouseOutHandler(d, e)}
+            />
+          );
         })}
       </g>
     );
